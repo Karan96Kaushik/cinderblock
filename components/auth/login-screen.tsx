@@ -149,13 +149,13 @@ export function LoginScreen() {
       <div className="relative max-w-md mx-auto px-4 py-12 flex flex-col min-h-screen justify-center">
         <div className="flex items-center gap-3 mb-8">
           <img
-            src="/apple-icon.png"
-            alt="CINDERBLOCK"
-            className="w-12 h-12 rounded-md object-cover ring-1 ring-neon-orange/30"
+            src="/images/logo.jpg"
+            alt="Cinderblock"
+            className="w-16 h-16 rounded-full object-cover"
           />
           <div>
-            <h1 className="font-sans text-2xl font-bold tracking-widest fire-gradient-text neon-text-orange">
-              CINDERBLOCK
+            <h1 className="font-sans text-3xl font-bold text-primary">
+              Cinderblock
             </h1>
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mt-1">
               Optional cloud sync

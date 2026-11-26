@@ -155,7 +155,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
             Back
           </button>
           <div className="home-surface border border-border rounded-lg p-6">
-            <Sparkles className="w-6 h-6 text-neon-orange mb-3" />
+            <img src="/images/coach.jpg" alt="Coach" className="w-12 h-12 rounded-full object-cover mb-3" />
             <h1 className="font-sans text-xl font-bold text-foreground mb-2">{title}</h1>
             <p className="font-mono text-xs text-muted-foreground leading-relaxed mb-5">
               AI workout chat requires a signed-in Supabase account so your plans can sync
@@ -188,6 +188,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
+          <img src="/images/coach.jpg" alt="" className="w-9 h-9 rounded-full object-cover" />
           <div className="flex-1 min-w-0">
             <h1 className="font-sans text-base font-bold text-foreground truncate">{title}</h1>
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">

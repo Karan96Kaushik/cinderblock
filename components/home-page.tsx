@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   addWeeks,
   differenceInCalendarDays,
@@ -17,7 +17,10 @@ import {
   Calendar,
   ChevronRight,
   ClipboardList,
+  Dumbbell,
+  Flame,
   Footprints,
+  Play,
   Minus,
   Ruler,
   TrendingUp,
@@ -34,8 +37,8 @@ import {
 import { useActiveProgram } from '@/hooks/use-active-program'
 import { useLoggedProgram } from '@/hooks/use-logged-program'
 import { formatProgramVersionLabel } from '@/lib/program-version'
-import { CyberGrid } from '@/components/cyber-grid'
 import { CyberHeader } from '@/components/cyber-header'
+import { WorkoutCover } from '@/components/workout-cover'
 import {
   getLatestMetrics,
   type MetricEntry,
@@ -553,9 +556,16 @@ export function HomePage({
     waist: waistTrend,
   }
 
+  const weekday = ((new Date().getDay() + 6) % 7) + 1
+  const todayPlan = String((program.schedule as Record<string, string>)[`day${weekday}`] ?? '')
+  const plannedDays = Object.values(program.schedule as Record<string, string>).filter(
+    (label) => label && !/^\s*rest\b/i.test(label),
+  ).length
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      <CyberGrid />
+    <div className="min-h-screen bg-background relative">
       <CyberHeader
         onTrainingClick={onStartTraining}
         onRunningClick={onStartRunning}
@@ -564,320 +574,196 @@ export function HomePage({
         onAiChatClick={onOpenAiChat}
       />
 
-      <main className="relative z-10 pt-24 pb-20 home-page-content">
-        <section className="max-w-3xl mx-auto px-4 py-6 md:py-8">
-          {/* 1. Today + primary actions */}
-          <div className="mb-10">
-            <p className="font-mono text-xs text-muted-foreground mb-1">{todayLabel}</p>
-            <h1 className="font-sans text-xl font-bold text-foreground tracking-wide mb-1">
-              {program.name}
-            </h1>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground mb-4">
-              {formatProgramVersionLabel(program.version)}
-            </p>
+      <main className="relative z-10 pt-20 pb-28 home-page-content">
+        <section className="max-w-3xl mx-auto px-4 py-4 space-y-4">
+          <div>
+            <p className="text-sm text-muted-foreground">{greeting}</p>
+            <h1 className="text-xl font-bold text-foreground">{program.name}</h1>
+          </div>
 
-            {(incompleteWorkout || activeRun) && (
-              <div className="flex flex-col gap-1.5 mb-3">
-                {incompleteWorkout && (
-                  <p className="flex items-center gap-2 font-mono text-xs text-foreground/90">
-                    <span className="w-1.5 h-1.5 rounded-full bg-neon-orange animate-pulse shrink-0" />
-                    <span>
-                      {getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram)} from{' '}
-                      {format(parseISO(`${incompleteWorkout.date}T12:00:00`), 'EEE, MMM d')}
-                      <span className="text-muted-foreground"> — unfinished</span>
-                    </span>
-                  </p>
-                )}
-                {activeRun && (
-                  <p className="flex items-center gap-2 font-mono text-xs text-foreground/90">
-                    <span className="w-1.5 h-1.5 rounded-full bg-neon-yellow animate-pulse shrink-0" />
-                    <span>
-                      {formatPlanSummary(activeRun.plan)} ·{' '}
-                      {PHASE_LABELS[PHASE_ORDER[activeRun.phaseIndex] ?? 'warmup']}
-                      <span className="text-muted-foreground">
-                        {activeRun.running
-                          ? ' — in progress'
-                          : ` · ${formatTimer(activeRun.remainingSeconds)} remaining · paused`}
-                      </span>
-                    </span>
-                  </p>
-                )}
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              {incompleteWorkout ? (
-                <button
-                  onClick={() => onContinueWorkout(incompleteWorkout.date)}
-                  data-haptic="success"
-                  className="flex-1 min-h-[48px] px-6 rounded-lg font-mono text-sm font-bold tracking-widest uppercase bg-neon-orange text-primary-foreground hover:opacity-90 active:opacity-75 transition-opacity neon-border-orange flex items-center justify-center gap-2"
-                >
-                  Continue {getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram)}
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={onStartTraining}
-                  data-haptic="success"
-                  className="flex-1 min-h-[48px] px-6 rounded-lg font-mono text-sm font-bold tracking-widest uppercase bg-neon-orange text-primary-foreground hover:opacity-90 active:opacity-75 transition-opacity neon-border-orange flex items-center justify-center gap-2"
-                >
-                  Start training
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              )}
-              {activeRun ? (
-                <button
-                  onClick={onContinueRun}
-                  data-haptic="success"
-                  className="flex-1 min-h-[48px] px-6 rounded-lg font-mono text-sm font-bold tracking-widest uppercase bg-neon-yellow text-primary-foreground hover:opacity-90 active:opacity-75 transition-opacity flex items-center justify-center gap-2"
-                >
-                  <Footprints className="w-4 h-4" />
-                  Continue run
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={onStartRunning}
-                  data-haptic="selection"
-                  className="flex-1 min-h-[48px] px-6 rounded-lg font-mono text-sm font-bold tracking-widest uppercase border border-neon-orange/50 text-neon-orange hover:bg-neon-orange/10 transition-colors flex items-center justify-center gap-2"
-                >
-                  <Footprints className="w-4 h-4" />
-                  Start run
-                </button>
-              )}
-              <button
-                onClick={onOpenMetrics}
-                data-haptic="selection"
-                className="min-h-[48px] px-6 rounded-lg font-mono text-sm tracking-widest uppercase border border-border text-muted-foreground hover:text-neon-orange hover:border-neon-orange/50 transition-colors flex items-center justify-center gap-2"
-              >
-                <Ruler className="w-4 h-4" />
-                Metrics
-              </button>
+          <div className="relative overflow-hidden rounded-[1.75rem] min-h-56">
+            <img src="/images/home_hero.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="relative flex flex-col justify-end min-h-56 p-5">
+              <p className="text-sm text-white/80">{program.name}</p>
+              <p className="text-3xl font-bold text-white leading-tight">Small steps.</p>
+              <p className="text-3xl font-bold text-primary leading-tight">Big results.</p>
+              <p className="text-sm text-white/90 mt-2">{todayPlan || 'Show up. Log the work.'}</p>
             </div>
           </div>
 
-          {/* 2. This week */}
-          <section className="mb-10">
-            <SectionHeader label="This week" />
-            <div className="home-surface border border-border rounded-lg p-4 md:p-5">
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="flex items-center gap-2 text-neon-orange">
-                  <Calendar className="w-4 h-4" />
-                  <span className="font-sans text-sm font-bold text-foreground">{weekLabel}</span>
-                </div>
-              </div>
-
-              {weekActivities.length === 0 ? (
-                <p className="font-mono text-xs text-muted-foreground">
-                  No training logged yet this week.
-                </p>
-              ) : (
-                <>
-                  <p className="font-mono text-sm text-foreground mb-3">
-                    <span className="font-sans font-bold text-neon-orange">{weekGymCompleted}</span>{' '}
-                    {weekGymCompleted === 1 ? 'workout' : 'workouts'} done
-                    {weekRest > 0 && (
-                      <span className="text-muted-foreground">
-                        {' · '}
-                        {pluralize(weekRest, 'rest day')}
-                      </span>
-                    )}
-                    <span className="text-muted-foreground"> · </span>
-                    <span className="font-sans font-bold text-neon-yellow">{weekRuns}</span>{' '}
-                    {weekRuns === 1 ? 'run' : 'runs'} logged
-                  </p>
-                  <div>
-                    {weekActivities.map((activity) =>
-                      activity.kind === 'gym' ? (
-                        <WeekWorkoutRow
-                          key={`gym-${activity.date}`}
-                          date={activity.date}
-                          log={activity.log}
-                          onOpen={onContinueWorkout}
-                        />
-                      ) : (
-                        <WeekRunRow key={activity.run.id} run={activity.run} />
-                      ),
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-
+          {incompleteWorkout && (
             <button
               type="button"
-              onClick={onStartTraining}
-              data-haptic="selection"
-              className="mt-3 w-full min-h-[44px] px-4 rounded-lg border border-neon-orange/40 font-mono text-xs font-bold tracking-widest uppercase text-neon-orange hover:bg-neon-orange/10 transition-colors flex items-center justify-center gap-2"
+              onClick={() => onContinueWorkout(incompleteWorkout.date)}
+              className="w-full text-left rounded-2xl bg-primary/15 px-4 py-3"
             >
-              <ClipboardList className="w-4 h-4" />
-              Open training log
-              <ArrowRight className="w-4 h-4" />
+              <p className="font-semibold">Continue {getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram)}</p>
+              <p className="text-sm text-primary">Unfinished · {format(parseISO(`${incompleteWorkout.date}T12:00:00`), 'EEE, MMM d')}</p>
             </button>
-          </section>
-
-          {/* 3. Last run */}
-          {lastRun && (
-            <section className="mb-10">
-              <SectionHeader label="Last run" />
-              <div className="-mx-4 home-page-panel px-4">
-                <RunSessionDetails run={lastRun} showDate />
-              </div>
-            </section>
+          )}
+          {activeRun && (
+            <button type="button" onClick={onContinueRun} className="w-full text-left rounded-2xl bg-neon-yellow/15 px-4 py-3">
+              <p className="font-semibold">Run · {PHASE_LABELS[PHASE_ORDER[activeRun.phaseIndex] ?? 'warmup']}</p>
+              <p className="text-sm text-neon-yellow">
+                {activeRun.running ? 'In progress' : `Paused · ${formatTimer(activeRun.remainingSeconds)} left`}
+              </p>
+            </button>
           )}
 
-          {/* 4. Stats */}
-          {hasStats && (
-            <section className="mb-10">
-              <SectionHeader label="Stats" />
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {stats.sessions.total > 0 && (
-                  <CountStatCard label="Sessions" stat={stats.sessions} valueClassName="text-neon-orange" />
-                )}
-                {stats.completed.total > 0 && (
-                  <CountStatCard label="Completed" stat={stats.completed} valueClassName="text-neon-yellow" />
-                )}
-                {stats.runs.total > 0 && (
-                  <CountStatCard label="Runs" stat={stats.runs} valueClassName="text-neon-yellow" />
-                )}
-                {weightTrend && <BodyStatCard label="Weight" unit="kg" trend={weightTrend} />}
-                {waistTrend && <BodyStatCard label="Waist" unit="cm" trend={waistTrend} />}
-              </div>
-            </section>
+          {!/rest/i.test(todayPlan) && todayPlan && (
+            <div className="rounded-[1.4rem] border border-border/60 bg-card p-3">
+              <WorkoutCover name={todayPlan} alt={todayPlan} />
+            </div>
           )}
 
-          {/* 5. Program reference */}
-          <section id="program" className="mb-10">
-            <SectionHeader label="Program goals" />
-            <div className="grid sm:grid-cols-2 gap-3">
-              {program.goal.map((goal, index) => (
-                <GoalCard
-                  key={goal}
-                  index={index}
-                  goal={goal}
-                  progress={getGoalProgress(goal, goalContext)}
-                />
-              ))}
+          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-xs text-muted-foreground">Today's plan</p>
+              <p className="text-xl font-bold">{incompleteWorkout ? getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram) : todayPlan || 'Open training'}</p>
             </div>
-          </section>
+            <button
+              type="button"
+              aria-label="Start"
+              onClick={() => {
+                if (incompleteWorkout) onContinueWorkout(incompleteWorkout.date)
+                else if (activeRun) onContinueRun()
+                else onStartTraining()
+              }}
+              className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0"
+            >
+              <Play className="w-7 h-7" />
+            </button>
+          </div>
 
-          <section id="schedule" className="mb-10">
-            <SectionHeader label="Weekly schedule" />
-            <div className="home-surface border border-border rounded-lg p-4 md:p-6">
-              <div className="flex items-center gap-2 mb-4 text-neon-orange">
-                <Calendar className="w-4 h-4" />
-                <span className="font-mono text-xs uppercase tracking-wider">{getScheduleSectionLabel()}</span>
-              </div>
-              <div className="space-y-3">
-                {scheduleEntries.map(([day, label], index) => (
-                  <div
-                    key={day}
-                    className="flex items-center gap-4 py-2 border-b border-border/50 last:border-0"
-                  >
-                    <span className="font-mono text-xs text-neon-orange w-8 shrink-0">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground uppercase w-12 shrink-0">
-                      {day.replace('day', 'Day ')}
-                    </span>
-                    <span className="font-sans text-sm text-foreground">{label as string}</span>
-                  </div>
-                ))}
-              </div>
+          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 flex items-center gap-4">
+            <WeekRing done={weekGymCompleted} planned={Math.max(plannedDays, weekGymCompleted, 1)} />
+            <div>
+              <p className="text-lg font-bold">This week</p>
+              <p className="text-sm text-muted-foreground">{weekLabel}</p>
+              <p className="text-sm">{weekGymCompleted} workouts · {weekRuns} runs</p>
             </div>
-          </section>
+          </div>
 
-          <section className="mb-10">
-            <SectionHeader label="Explore workout" />
-            <div className="home-surface border border-border rounded-lg p-4 md:p-5 mb-4">
-              <div className="flex items-center gap-2 text-neon-orange mb-2">
-                <BookOpen className="w-4 h-4" />
-                <span className="font-sans text-sm font-bold text-foreground">Preview your program</span>
-              </div>
-              <p className="font-mono text-xs text-muted-foreground leading-relaxed mb-4">
-                View exercises, sets, reps, and coaching notes from {program.name} without
-                starting a session.
-              </p>
-              <button
-                type="button"
-                onClick={() => onExploreWorkout()}
-                data-haptic="selection"
-                className="w-full min-h-[44px] rounded-lg border border-neon-orange/40 font-mono text-xs font-bold tracking-widest uppercase text-neon-orange hover:bg-neon-orange/10 transition-colors flex items-center justify-center gap-2"
-              >
-                Browse all workouts
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {getProgramWorkoutKeys().map((key: ProgramWorkoutKey) => {
-                const workout = program.workouts[key]
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onExploreWorkout(key)}
-                    data-haptic="selection"
-                    className="home-surface-muted border border-border rounded-lg p-4 hover:border-neon-orange/40 transition-colors text-left"
-                  >
-                    <div
-                      className={cn(
-                        'font-sans text-sm font-bold tracking-wider uppercase mb-1',
-                        getWorkoutTextColorClass(key),
-                      )}
-                    >
-                      {workout.name}
-                    </div>
-                    <div className="font-mono text-xs text-muted-foreground line-clamp-2">
-                      {getScheduleHint(key)}
-                    </div>
-                    <div className="font-mono text-xs text-muted-foreground/70 mt-1">
-                      {workout.exercises.length} exercises
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
+          <div className="grid grid-cols-2 gap-3">
+            <MetricTile icon={<Flame className="w-4 h-4 text-primary" />} value={String(stats.sessions.thisWeek)} label="Sessions this week" />
+            <MetricTile icon={<Footprints className="w-4 h-4 text-primary" />} value={String(stats.runs.thisWeek)} label="Runs this week" />
+            <MetricTile icon={<Dumbbell className="w-4 h-4 text-primary" />} value={String(stats.completed.total)} label="Workouts finished" />
+            <MetricTile icon={<Ruler className="w-4 h-4 text-primary" />} value={weightTrend ? `${formatNumber(weightTrend.value)} kg` : '—'} label={waistTrend ? `Waist ${formatNumber(waistTrend.value)} cm` : 'Latest weight'} />
+          </div>
 
-          <section id="progression" className="mb-6">
-            <SectionHeader label="Progression" />
-            <div className="home-surface border border-border rounded-lg p-5 md:p-6">
-              <div className="flex items-center gap-2 mb-3">
-                <TrendingUp className="w-4 h-4 text-neon-yellow" />
-                <span className="font-sans text-sm font-bold text-foreground">
-                  {program.progression.method}
-                </span>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">Your activity</h2>
+            <button type="button" onClick={onStartTraining} className="text-sm font-semibold text-primary">View all</button>
+          </div>
+          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4">
+            {weekActivities.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing logged yet this week.</p>
+            ) : (
+              weekActivities.map((activity) =>
+                activity.kind === 'gym' ? (
+                  <WeekWorkoutRow key={`gym-${activity.date}`} date={activity.date} log={activity.log} onOpen={onContinueWorkout} />
+                ) : (
+                  <WeekRunRow key={activity.run.id} run={activity.run} />
+                ),
+              )
+            )}
+          </div>
+
+          <h2 className="text-lg font-bold">Workouts</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {getProgramWorkoutKeys().map((key: ProgramWorkoutKey) => {
+              const workout = program.workouts[key]
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onExploreWorkout(key)}
+                  className="rounded-[1.4rem] border border-border/60 bg-card p-3 text-left space-y-2"
+                >
+                  <WorkoutCover name={workout.name} />
+                  <div className="font-semibold">{workout.name}</div>
+                  <div className="text-xs text-muted-foreground line-clamp-2">{getScheduleHint(key)}</div>
+                  <div className="text-xs">{workout.exercises.length} exercises</div>
+                </button>
+              )
+            })}
+          </div>
+          <button type="button" onClick={() => onExploreWorkout()} className="w-full min-h-12 rounded-full border border-primary/40 text-primary font-semibold">
+            Browse all workouts
+          </button>
+          {!activeRun && !incompleteWorkout && (
+            <button type="button" onClick={onStartRunning} className="w-full min-h-12 rounded-full border border-primary/40 text-primary font-semibold">
+              Start a run
+            </button>
+          )}
+
+          <h2 className="text-lg font-bold">Goals</h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {program.goal.map((goal, index) => (
+              <GoalCard key={goal} index={index} goal={goal} progress={getGoalProgress(goal, goalContext)} />
+            ))}
+          </div>
+
+          <h2 className="text-lg font-bold">Weekly schedule</h2>
+          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 space-y-2">
+            <p className="text-sm text-primary">{getScheduleSectionLabel()}</p>
+            {scheduleEntries.map(([day, label]) => (
+              <div key={day} className={cn('flex gap-3 rounded-xl px-2 py-2', day === `day${weekday}` && 'bg-primary/10')}>
+                <span className="text-sm text-muted-foreground w-14">{day.replace('day', 'Day ')}</span>
+                <span className="text-sm">{label as string}</span>
               </div>
-              <p className="font-mono text-xs text-muted-foreground leading-relaxed mb-4">
-                Hit the top of the rep range on all sets, then increase weight by the
-                smallest increment. Track every session to see progress clearly.
-              </p>
-              <div className="bg-background/50 border border-border/60 rounded-md p-3 font-mono text-xs text-muted-foreground space-y-1">
-                <div>
-                  <span className="text-neon-orange">{program.progression.example.exercise}</span>
-                  {' — '}
-                  {program.progression.example.nextStep}
-                </div>
-                <div className="text-muted-foreground/70">
-                  W1 → W2 → W3: add reps, then add weight
-                </div>
-              </div>
-            </div>
-          </section>
+            ))}
+          </div>
+
+          <h2 className="text-lg font-bold">Progression</h2>
+          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4">
+            <p className="font-semibold">{program.progression.method}</p>
+            <p className="text-sm text-muted-foreground mt-2">Hit the top of the rep range on every set, then add the smallest weight you can.</p>
+            <p className="text-sm text-primary mt-2">{program.progression.example.exercise} — {program.progression.example.nextStep}</p>
+          </div>
         </section>
       </main>
     </div>
   )
 }
 
-function SectionHeader({ label }: { label: string }) {
+function WeekRing({ done, planned }: { done: number; planned: number }) {
+  const ratio = Math.max(0, Math.min(1, done / planned))
+  const radius = 32
+  const circ = 2 * Math.PI * radius
   return (
-    <div className="flex items-center gap-3 mb-4">
-      <span className="w-1 h-5 rounded-full bg-neon-orange shrink-0" aria-hidden />
-      <h2 className="font-sans text-sm md:text-base font-bold uppercase tracking-[0.18em] text-foreground shrink-0">
-        {label}
-      </h2>
-      <div className="h-px flex-1 bg-border" />
+    <div className="relative w-20 h-20 shrink-0">
+      <svg viewBox="0 0 80 80" className="w-full h-full -rotate-90">
+        <circle cx="40" cy="40" r={radius} fill="none" stroke="currentColor" className="text-muted" strokeWidth="8" />
+        <circle
+          cx="40"
+          cy="40"
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          className="text-primary"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${circ * ratio} ${circ}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-xs font-bold">
+        {done}/{planned}
+        <span className="font-normal text-muted-foreground">done</span>
+      </div>
+    </div>
+  )
+}
+
+function MetricTile({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
+  return (
+    <div className="h-28 rounded-[1.25rem] border border-border/60 bg-card p-3 flex flex-col justify-between">
+      {icon}
+      <div>
+        <div className="text-xl font-bold">{value}</div>
+        <div className="text-xs text-muted-foreground line-clamp-2">{label}</div>
+      </div>
     </div>
   )
 }

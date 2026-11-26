@@ -34,9 +34,9 @@ export const FONT_PRESETS: Record<
 > = {
   cinderblock: {
     label: 'Cinderblock',
-    description: 'Orbitron headings · Share Tech Mono body',
-    sans: "'Orbitron', sans-serif",
-    mono: "'Share Tech Mono', monospace",
+    description: 'System headings and body',
+    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    mono: "system-ui, -apple-system, 'Segoe UI', sans-serif",
   },
   readable: {
     label: 'Readable',
@@ -54,8 +54,8 @@ export const FONT_PRESETS: Record<
 
 export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 'md',
-  fontPreset: 'cinderblock',
-  theme: 'orange',
+  fontPreset: 'readable',
+  theme: 'night',
   alwaysAwake: true,
   autoStartRestTimer: false,
   restTimerMinutes: 2,

@@ -1,4 +1,4 @@
-export type ThemePresetKey = 'orange' | 'green' | 'blue' | 'white' | 'cream'
+export type ThemePresetKey = 'night' | 'amber' | 'green' | 'blue' | 'white' | 'cream'
 
 /** @deprecated Legacy keys — mapped on load */
 export type LegacyThemePresetKey = 'inferno' | 'ember' | 'forge' | 'ash' | 'daylight'
@@ -48,7 +48,8 @@ export type ThemePreset = {
 }
 
 const LEGACY_THEME_MAP: Record<string, ThemePresetKey> = {
-  inferno: 'orange',
+  orange: 'night',
+  inferno: 'night',
   ember: 'green',
   forge: 'blue',
   ash: 'cream',
@@ -56,10 +57,10 @@ const LEGACY_THEME_MAP: Record<string, ThemePresetKey> = {
 }
 
 export function normalizeThemeKey(value: unknown): ThemePresetKey {
-  if (typeof value !== 'string') return 'orange'
+  if (typeof value !== 'string') return 'night'
   if (Object.prototype.hasOwnProperty.call(THEME_PRESETS, value)) return value as ThemePresetKey
   if (Object.prototype.hasOwnProperty.call(LEGACY_THEME_MAP, value)) return LEGACY_THEME_MAP[value]
-  return 'orange'
+  return 'night'
 }
 
 const SURFACE_VAR_MAP: Record<
@@ -108,8 +109,47 @@ const TEXT_VAR_MAP = {
 } as const
 
 export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
-  orange: {
-    label: 'Orange',
+  night: {
+    label: 'Night',
+    description: 'Deep navy base · mint actions',
+    mode: 'dark',
+    swatch: ['oklch(0.17 0.032 255)', 'oklch(0.80 0.02 255)', 'oklch(0.84 0.14 168)'],
+    tokens: {
+      background: 'oklch(0.17 0.032 255)',
+      foreground: 'oklch(0.86 0.02 200)',
+      card: 'oklch(0.215 0.028 255)',
+      cardForeground: 'oklch(0.86 0.02 200)',
+      popover: 'oklch(0.20 0.03 255)',
+      popoverForeground: 'oklch(0.86 0.02 200)',
+      primary: 'oklch(0.84 0.14 168)',
+      primaryForeground: 'oklch(0.17 0.032 255)',
+      secondary: 'oklch(0.24 0.03 255)',
+      secondaryForeground: 'oklch(0.70 0.03 200)',
+      muted: 'oklch(0.26 0.028 255)',
+      mutedForeground: 'oklch(0.68 0.03 210)',
+      accent: 'oklch(0.78 0.12 168)',
+      accentForeground: 'oklch(0.17 0.032 255)',
+      destructive: 'oklch(0.55 0.18 25)',
+      destructiveForeground: 'oklch(0.95 0.01 200)',
+      border: 'oklch(0.32 0.03 255)',
+      input: 'oklch(0.22 0.03 255)',
+      ring: 'oklch(0.84 0.14 168)',
+      primaryText: 'oklch(0.86 0.02 200)',
+      secondaryText: 'oklch(0.68 0.03 210)',
+      accentText: 'oklch(0.84 0.14 168)',
+      neonOrange: 'oklch(0.84 0.14 168)',
+      neonRed: 'oklch(0.55 0.18 30)',
+      neonYellow: 'oklch(0.86 0.11 155)',
+      neonAmber: 'oklch(0.74 0.08 200)',
+      gridColor: 'oklch(0.28 0.03 255)',
+      themeColor: '#0e1c33',
+      cyberVignette: 'radial-gradient(ellipse at center, transparent 0%, transparent 100%)',
+      cyberGridOpacity: 0,
+      cyberScanlineOpacity: 0,
+    },
+  },
+  amber: {
+    label: 'Amber',
     description: 'Soft charcoal base · muted cream text · warm accents',
     mode: 'dark',
     swatch: ['oklch(0.15 0.038 45)', 'oklch(0.80 0.022 75)', 'oklch(0.70 0.15 55)'],
@@ -310,7 +350,7 @@ export const THEME_PRESETS: Record<ThemePresetKey, ThemePreset> = {
   },
 }
 
-export const DARK_THEMES: ThemePresetKey[] = ['orange', 'green', 'blue']
+export const DARK_THEMES: ThemePresetKey[] = ['night', 'amber', 'green', 'blue']
 export const LIGHT_THEMES: ThemePresetKey[] = ['white', 'cream']
 
 function syncTextSemanticVars(root: HTMLElement, tokens: ThemeTokens) {
@@ -329,8 +369,8 @@ function syncTextSemanticVars(root: HTMLElement, tokens: ThemeTokens) {
 
 export function applyTheme(themeKey: ThemePresetKey) {
   const resolvedKey = normalizeThemeKey(themeKey)
-  const preset = THEME_PRESETS[resolvedKey] ?? THEME_PRESETS.orange
-  const appliedKey: ThemePresetKey = THEME_PRESETS[resolvedKey] ? resolvedKey : 'orange'
+  const preset = THEME_PRESETS[resolvedKey] ?? THEME_PRESETS.night
+  const appliedKey: ThemePresetKey = THEME_PRESETS[resolvedKey] ? resolvedKey : 'night'
   const root = document.documentElement
   const { tokens } = preset
 

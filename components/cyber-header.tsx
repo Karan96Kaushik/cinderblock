@@ -83,14 +83,13 @@ export function CyberHeader({
               >
                 <div className="relative shrink-0">
                   <img
-                    src="/apple-icon.png"
-                    alt="CINDERBLOCK"
-                    className="w-9 h-9 rounded-md object-cover group-hover:opacity-90 transition-opacity ring-1 ring-neon-orange/30"
+                    src="/images/logo.jpg"
+                    alt="Cinderblock"
+                    className="w-9 h-9 rounded-full object-cover"
                   />
-                  <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-neon-orange animate-pulse" />
                 </div>
-                <span className="font-sans text-lg font-bold tracking-widest fire-gradient-text neon-text-orange truncate">
-                  CINDERBLOCK
+                <span className="font-sans text-lg font-bold text-foreground truncate">
+                  Cinderblock
                 </span>
               </a>
 

@@ -6,6 +6,7 @@ import { HapticInit } from '@/components/haptic-init'
 import { SoundInit } from '@/components/sound-init'
 import { SupabaseCloudBridge } from '@/components/supabase-cloud-bridge'
 import { HomePage } from '@/components/home-page'
+import { BottomDock } from '@/components/bottom-dock'
 import { GymTracker } from '@/components/gym/gym-tracker'
 import { MetricsTracker } from '@/components/metrics/metrics-tracker'
 import { RunningTracker } from '@/components/running/running-tracker'
@@ -84,6 +85,7 @@ function AppRoutes() {
         <Route path="/ai-chat/:mode" element={<AiChatRoute />} />
         <Route path="*" element={<Navigate to={paths.home()} replace />} />
       </Routes>
+      <BottomDock />
     </>
   )
 }
