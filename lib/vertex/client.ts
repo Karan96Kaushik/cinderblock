@@ -187,8 +187,21 @@ export async function resolveVertexRequest(): Promise<{
 }
 
 export function isVertexConfigured(): boolean {
-  if (parseServiceAccount(envValue('GOOGLE_VERTEX_SERVICE_ACCOUNT'))) return true
-  return Boolean(envValue('GOOGLE_VERTEX_ACCESS_TOKEN') && envValue('GOOGLE_VERTEX_PROJECT_ID'))
+  return vertexConfigError() === null
+}
+
+/** Null when Vertex can authenticate. Otherwise a reason safe to show the client. */
+export function vertexConfigError(): string | null {
+  if (parseServiceAccount(envValue('GOOGLE_VERTEX_SERVICE_ACCOUNT'))) return null
+  if (envValue('GOOGLE_VERTEX_ACCESS_TOKEN') && envValue('GOOGLE_VERTEX_PROJECT_ID')) return null
+
+  const raw = typeof process !== 'undefined' ? process.env.GOOGLE_VERTEX_SERVICE_ACCOUNT?.trim() ?? '' : ''
+  if (!raw || raw === AMPLIFY_SSM_PLACEHOLDER) return VERTEX_MISCONFIGURED_ERROR
+  return (
+    `GOOGLE_VERTEX_SERVICE_ACCOUNT is set but is not a service account JSON key ` +
+    `(${raw.length} characters). Minify the key file to a single line, then run ` +
+    '`npx ampx sandbox secret set GOOGLE_VERTEX_SERVICE_ACCOUNT` again.'
+  )
 }
 
 /** Strip the app prefix and add the publisher Vertex requires. */

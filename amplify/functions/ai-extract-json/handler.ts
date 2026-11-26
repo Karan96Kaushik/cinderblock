@@ -5,7 +5,7 @@ import {
   toProgramDocumentPatch,
   type CerebrasProgramGeneration,
 } from '../../../lib/cerebras'
-import { createVertexClient, isVertexConfigured, VERTEX_MISCONFIGURED_ERROR } from '../../../lib/vertex/client'
+import { createVertexClient, vertexConfigError } from '../../../lib/vertex/client'
 import { ProgramJsonManager, type ProgramIssue } from '../../../lib/program-json'
 import {
   AI_CHAT_MAX_PLAN_CONTEXT_CHARS,
@@ -155,10 +155,11 @@ export const handler = async (
       })
     }
 
-    if (!isVertexConfigured()) {
+    const vertexError = vertexConfigError()
+    if (vertexError) {
       return json(500, {
         ok: false,
-        error: VERTEX_MISCONFIGURED_ERROR,
+        error: vertexError,
       })
     }
 

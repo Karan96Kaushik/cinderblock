@@ -1,5 +1,5 @@
 import type { Context, LambdaFunctionURLEvent } from 'aws-lambda'
-import { createVertexClient, isVertexConfigured, VERTEX_MISCONFIGURED_ERROR } from '../../../lib/vertex/client'
+import { createVertexClient, vertexConfigError } from '../../../lib/vertex/client'
 import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_MAX_PLAN_CONTEXT_CHARS,
@@ -136,10 +136,11 @@ async function streamHandler(
       return
     }
 
-    if (!isVertexConfigured()) {
+    const vertexError = vertexConfigError()
+    if (vertexError) {
       writeJsonError(responseStream, 500, {
         ok: false,
-        error: VERTEX_MISCONFIGURED_ERROR,
+        error: vertexError,
       })
       return
     }

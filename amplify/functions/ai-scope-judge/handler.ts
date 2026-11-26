@@ -13,7 +13,7 @@ import { json, jsonHeaders, parseJsonBody } from '../_shared/http'
 import { createLogger } from '../_shared/logger'
 import { checkRateLimit } from '../_shared/rateLimit'
 import { verifySupabaseAuth } from '../_shared/verifySupabaseAuth'
-import { isVertexConfigured, VERTEX_MISCONFIGURED_ERROR } from '../../../lib/vertex/client'
+import { vertexConfigError } from '../../../lib/vertex/client'
 
 const log = createLogger('ai-scope-judge')
 
@@ -85,10 +85,11 @@ export const handler = async (
       })
     }
 
-    if (!isVertexConfigured()) {
+    const vertexError = vertexConfigError()
+    if (vertexError) {
       return json(500, {
         ok: false,
-        error: VERTEX_MISCONFIGURED_ERROR,
+        error: vertexError,
       })
     }
 
