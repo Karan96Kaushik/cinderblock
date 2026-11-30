@@ -14,6 +14,7 @@ type AmplifyOutputsCustom = {
   aiChatUrl?: string
   reportIssueUrl?: string
   aiScopeJudgeUrl?: string
+  aiFoodLogUrl?: string
 }
 
 function getCustom(): AmplifyOutputsCustom {
@@ -35,6 +36,10 @@ export function isReportIssueConfigured(): boolean {
 
 export function isScopeJudgeConfigured(): boolean {
   return Boolean(readUrl('aiScopeJudgeUrl'))
+}
+
+export function isFoodLogAiConfigured(): boolean {
+  return Boolean(readUrl('aiFoodLogUrl'))
 }
 
 async function getAccessToken(): Promise<string> {
@@ -335,4 +340,45 @@ export async function judgePlanScope(
     requestedChanges,
     extraChanges,
   }
+}
+
+export type FoodIdentifySuccess = {
+  ok: true
+  result: {
+    meal_hint: string
+    notes: string
+    items: Array<{ name: string; qty_g: number; confidence: number }>
+  }
+}
+
+export async function identifyFoodWithAi(args: {
+  mode: 'text' | 'photo'
+  text?: string
+  imageBase64?: string
+  imageMime?: string
+  signal?: AbortSignal
+}): Promise<FoodIdentifySuccess> {
+  const url = readUrl('aiFoodLogUrl')
+  if (!url) {
+    throw new Error(
+      'Food log AI URL is not set. Run `npx ampx sandbox` so amplify_outputs.json includes custom.aiFoodLogUrl.',
+    )
+  }
+
+  const response = await authorizedFetch(url, args, { signal: args.signal })
+  const payload = (await response.json().catch(() => ({}))) as {
+    ok?: boolean
+    error?: string
+    result?: FoodIdentifySuccess['result']
+  }
+
+  if (!response.ok || !payload.ok || !payload.result) {
+    throw new AiHttpError(
+      response.status,
+      payload.error ?? `Food identify failed (HTTP ${response.status})`,
+      payload,
+    )
+  }
+
+  return { ok: true, result: payload.result }
 }

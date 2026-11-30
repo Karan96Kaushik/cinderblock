@@ -1,12 +1,18 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, Dumbbell, Home, Sparkles } from 'lucide-react'
+import { Apple, BarChart3, Dumbbell, Home, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { paths } from '@/lib/routes'
 
 const TABS = [
   { label: 'Home', icon: Home, to: paths.home(), match: (path: string) => path === '/' },
   { label: 'Train', icon: Dumbbell, to: paths.gym(), match: (path: string) => path.startsWith('/gym') || path.startsWith('/running') },
-  { label: 'Progress', icon: BarChart3, to: paths.metrics(), match: (path: string) => path.startsWith('/metrics') },
+  {
+    label: 'Progress',
+    icon: BarChart3,
+    to: paths.metrics(),
+    match: (path: string) => path.startsWith('/metrics'),
+  },
+  { label: 'Food', icon: Apple, to: paths.nutrition(), match: (path: string) => path.startsWith('/nutrition') },
   { label: 'Coach', icon: Sparkles, to: paths.aiChat('discuss'), match: (path: string) => path.startsWith('/ai-chat') },
 ]
 

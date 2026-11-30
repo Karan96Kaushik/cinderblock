@@ -25,6 +25,7 @@ export const paths = {
   running: (view: RunningView = 'plan') =>
     view === 'session' ? '/running/session' : '/running',
   metrics: () => '/metrics',
+  nutrition: () => '/nutrition',
   settings: () => '/settings',
   programEditor: () => '/program-editor',
   aiChat: (mode: AiChatModeParam = 'edit') => `/ai-chat/${mode}`,
