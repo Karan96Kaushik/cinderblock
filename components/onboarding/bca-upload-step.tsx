@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Upload, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
+  BCA_PARSE_SERVER_SNAPSHOT,
   getBcaParseState,
   skipBca,
   startBcaBackgroundParse,
@@ -14,10 +15,11 @@ type BcaUploadStepProps = {
 }
 
 export function BcaUploadStep({ onContinue, onSkipAll }: BcaUploadStepProps) {
-  const state = useSyncExternalStore(subscribeBcaStore, getBcaParseState, () => ({
-    hints: null,
-    status: 'idle' as const,
-  }))
+  const state = useSyncExternalStore(
+    subscribeBcaStore,
+    getBcaParseState,
+    () => BCA_PARSE_SERVER_SNAPSHOT,
+  )
 
   const parsing = state.status === 'parsing'
   const ready = state.status === 'ready'

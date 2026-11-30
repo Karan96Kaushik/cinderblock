@@ -6,6 +6,17 @@ const storeListeners = new Set<() => void>()
 let parseStatus: BcaParseStatus = 'idle'
 let cachedHints: BcaHints | null = null
 
+/** Stable reference for useSyncExternalStore — must not allocate per getSnapshot call. */
+let snapshotCache: { hints: BcaHints | null; status: BcaParseStatus } = {
+  hints: null,
+  status: 'idle',
+}
+
+export const BCA_PARSE_SERVER_SNAPSHOT: Readonly<typeof snapshotCache> = {
+  hints: null,
+  status: 'idle',
+}
+
 function emitParse() {
   parseListeners.forEach((l) => l(cachedHints, parseStatus))
   storeListeners.forEach((l) => l())
@@ -64,5 +75,8 @@ export function skipBca(): void {
 }
 
 export function getBcaParseState(): { hints: BcaHints | null; status: BcaParseStatus } {
-  return { hints: cachedHints, status: parseStatus }
+  if (snapshotCache.hints !== cachedHints || snapshotCache.status !== parseStatus) {
+    snapshotCache = { hints: cachedHints, status: parseStatus }
+  }
+  return snapshotCache
 }

@@ -17,6 +17,7 @@
     "amplify:secret:vertex-project": "npx ampx sandbox secret set GOOGLE_VERTEX_PROJECT_ID",
 
     "test": "vitest run",
+    "test:bca": "tsx scripts/test-bca-validation.ts",
     "test:vertex": "tsx scripts/test-cerebras-program.ts"
 
   },
