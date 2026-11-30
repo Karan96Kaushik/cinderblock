@@ -1,3 +1,5 @@
+import type { PlanChangeOp } from './coach-reply'
+
 const DIFF_LINE_CAP = 80
 
 const IGNORED_LINE_PREFIXES = [/^version:\s*/i]
@@ -74,4 +76,43 @@ export function formatPlanDiffForPrompt(diff: PlanDiffSummary): string {
   }
 
   return parts.join('\n')
+}
+
+export type PlanChangeCard = {
+  id: string
+  op: PlanChangeOp
+  label: string
+  accepted: boolean
+}
+
+export function planChangeCardsFromOps(ops: PlanChangeOp[], prefix: string): PlanChangeCard[] {
+  return ops.map((op, index) => ({
+    id: `${prefix}-${index}`,
+    op,
+    label: formatPlanChangeOp(op),
+    accepted: true,
+  }))
+}
+
+export function formatPlanChangeOp(op: PlanChangeOp): string {
+  switch (op.op) {
+    case 'swap':
+      return `Swap ${op.from ?? op.exercise ?? '?'} → ${op.to ?? '?'} (${op.workout})`
+    case 'set': {
+      const parts = [op.exercise]
+      if (op.sets !== undefined) parts.push(`${op.sets} sets`)
+      if (op.reps) parts.push(op.reps)
+      if (op.duration) parts.push(op.duration)
+      if (op.seconds) parts.push(`${op.seconds}s`)
+      return `Update ${parts.filter(Boolean).join(' · ')} (${op.workout})`
+    }
+    case 'add':
+      return `Add ${op.exercise ?? '?'} (${op.workout})`
+    case 'remove':
+      return `Remove ${op.exercise ?? '?'} (${op.workout})`
+    case 'schedule':
+      return `${op.day ?? 'day?'} → ${op.scheduleWorkout ?? op.to ?? '?'}`
+    default:
+      return `${op.op} (${op.workout})`
+  }
 }

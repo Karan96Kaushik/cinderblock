@@ -4,7 +4,7 @@ export const PLAN_START = '<<PLAN>>'
 export const PLAN_END = '<<END_PLAN>>'
 export const PLAN_READY_TOKEN = '<<PLAN_READY>>'
 
-export const AI_CHAT_SCHEMA_VERSION = '1.0'
+export const AI_CHAT_SCHEMA_VERSION = '2.0'
 export const AI_CHAT_MAX_RECENT_TURNS = 7
 
 /**
