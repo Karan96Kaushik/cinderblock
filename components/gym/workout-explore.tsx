@@ -13,6 +13,7 @@ import {
 } from '@/lib/program'
 import type { ExerciseVideoStore } from '@/lib/exercise-videos'
 import { ExerciseVideoField } from './exercise-video-field'
+import { WorkoutCover } from '@/components/workout-cover'
 
 interface WorkoutExploreProps {
   workoutKey?: string
@@ -135,6 +136,9 @@ export function WorkoutExplore({
             <span className="font-mono text-xs">All workouts</span>
           </button>
 
+          <div className="mb-4">
+            <WorkoutCover name={workout.name} />
+          </div>
           <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Explore
           </p>
@@ -232,8 +236,9 @@ export function WorkoutExplore({
               )}
             >
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className={cn('font-sans text-lg font-bold tracking-wider uppercase', styles.color)}>
+                <div className="min-w-0 space-y-2">
+                  <WorkoutCover name={workout.name} />
+                  <p className={cn('font-sans text-lg font-bold', styles.color)}>
                     {workout.name}
                   </p>
                   <p className="font-mono text-xs text-muted-foreground mt-1">

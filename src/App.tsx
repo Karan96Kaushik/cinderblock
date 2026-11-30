@@ -6,6 +6,7 @@ import { HapticInit } from '@/components/haptic-init'
 import { SoundInit } from '@/components/sound-init'
 import { SupabaseCloudBridge } from '@/components/supabase-cloud-bridge'
 import { HomePage } from '@/components/home-page'
+import { BottomDock } from '@/components/bottom-dock'
 import { GymTracker } from '@/components/gym/gym-tracker'
 import { MetricsTracker } from '@/components/metrics/metrics-tracker'
 import { RunningTracker } from '@/components/running/running-tracker'
@@ -14,6 +15,7 @@ import { ProgramEditorPage } from '@/components/program-editor/program-editor-pa
 import { AiChatPage } from '@/components/gym/ai-chat/ai-chat-page'
 import { LoginScreen, hasSkippedLogin } from '@/components/auth/login-screen'
 import { paths, type AiChatModeParam } from '@/lib/routes'
+
 
 function OptionalLoginRedirect() {
   const navigate = useNavigate()
@@ -83,6 +85,7 @@ function AppRoutes() {
         <Route path="/ai-chat/:mode" element={<AiChatRoute />} />
         <Route path="*" element={<Navigate to={paths.home()} replace />} />
       </Routes>
+      <BottomDock />
     </>
   )
 }

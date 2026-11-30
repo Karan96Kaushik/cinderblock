@@ -34,9 +34,9 @@ export const FONT_PRESETS: Record<
 > = {
   cinderblock: {
     label: 'Cinderblock',
-    description: 'Orbitron headings · Share Tech Mono body',
-    sans: "'Orbitron', sans-serif",
-    mono: "'Share Tech Mono', monospace",
+    description: 'System headings and body',
+    sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    mono: "system-ui, -apple-system, 'Segoe UI', sans-serif",
   },
   readable: {
     label: 'Readable',
@@ -54,8 +54,8 @@ export const FONT_PRESETS: Record<
 
 export const DEFAULT_SETTINGS: AppSettings = {
   fontSize: 'md',
-  fontPreset: 'cinderblock',
-  theme: 'orange',
+  fontPreset: 'readable',
+  theme: 'night',
   alwaysAwake: true,
   autoStartRestTimer: false,
   restTimerMinutes: 2,
@@ -105,14 +105,23 @@ export function writeSettings(settings: AppSettings, opts?: { silent?: boolean }
 
 export function applySettings(settings: AppSettings) {
   const root = document.documentElement
-  const preset = FONT_PRESETS[settings.fontPreset]
-  const scale = FONT_SIZES[settings.fontSize].scale
+  const fontPresetKey: FontPresetKey = Object.prototype.hasOwnProperty.call(
+    FONT_PRESETS,
+    settings.fontPreset,
+  )
+    ? settings.fontPreset
+    : 'cinderblock'
+  const fontSizeKey: FontSizeKey = Object.prototype.hasOwnProperty.call(FONT_SIZES, settings.fontSize)
+    ? settings.fontSize
+    : 'md'
+  const preset = FONT_PRESETS[fontPresetKey]
+  const scale = FONT_SIZES[fontSizeKey].scale
 
   applyTheme(settings.theme)
 
   root.style.setProperty('--font-orbitron', preset.sans)
   root.style.setProperty('--font-share-tech', preset.mono)
   root.style.setProperty('--app-font-scale', String(scale))
-  root.dataset.fontPreset = settings.fontPreset
-  root.dataset.fontSize = settings.fontSize
+  root.dataset.fontPreset = fontPresetKey
+  root.dataset.fontSize = fontSizeKey
 }
