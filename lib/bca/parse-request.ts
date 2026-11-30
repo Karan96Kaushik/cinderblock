@@ -1,5 +1,7 @@
-import { createVertexClient } from '@/lib/vertex/client'
-import type { CerebrasMessage } from '@/lib/cerebras/types'
+// Relative imports: amplify/tsconfig.json has no `@/` alias, and function
+// bundling resolves modules with esbuild rather than the app tsconfig.
+import { createVertexClient } from '../vertex/client'
+import type { CerebrasMessage } from '../cerebras/types'
 import type { BcaDocument } from './schema'
 import { BCA_PARSE_CONTEXT, bcaParseJsonSchema } from './json-schema'
 import { validateBcaDocument } from './validate'
