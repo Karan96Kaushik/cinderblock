@@ -2,7 +2,10 @@ import type { AppSettings } from '@/lib/settings'
 import type { ActivePlanPayload } from '@/lib/active-plan'
 import type { TrainingLogsBackup } from '@/lib/training-backup'
 import type { ProgramDocument } from '@/lib/program-json'
+
 import type { BcaDocument } from '@/lib/bca/schema'
+import type { V2Database } from '@/lib/v2/database.types'
+
 
 export type UserSettingsRow = {
   user_id: string
@@ -237,4 +240,5 @@ export type Database = {
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
   }
+  cinderblock_v2: V2Database['cinderblock_v2']
 }
