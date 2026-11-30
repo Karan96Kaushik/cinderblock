@@ -1,8 +1,14 @@
 export type CerebrasRole = 'system' | 'user' | 'assistant'
 
+export type CerebrasContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string; detail?: 'low' | 'high' | 'auto' } }
+
+export type CerebrasMessageContent = string | CerebrasContentPart[]
+
 export type CerebrasMessage = {
   role: CerebrasRole
-  content: string
+  content: CerebrasMessageContent
 }
 
 export type CerebrasJsonSchema = {

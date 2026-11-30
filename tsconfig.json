@@ -26,6 +26,8 @@
     "utils",
     "scripts",
     "vite.config.ts",
-    "amplify_outputs.json"
+    "amplify_outputs.json",
+    "public/exercise-catalogue.json",
+    "lib/onboarding/**/*.test.ts"
   ]
 }

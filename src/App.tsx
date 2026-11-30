@@ -16,7 +16,23 @@ import { ProgramEditorPage } from '@/components/program-editor/program-editor-pa
 import { AiChatPage } from '@/components/gym/ai-chat/ai-chat-page'
 import { LoginScreen, hasSkippedLogin } from '@/components/auth/login-screen'
 import { paths, type AiChatModeParam } from '@/lib/routes'
+import { OnboardingPage } from '@/components/onboarding/onboarding-page'
+import { isOnboardingComplete } from '@/lib/onboarding/storage'
 
+
+function OnboardingRedirect() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (isOnboardingComplete()) return
+    if (location.pathname === paths.onboarding() || location.pathname === paths.login()) return
+    navigate(paths.onboarding(), { replace: true })
+  }, [location.pathname, navigate])
+
+  return null
+}
 
 function OptionalLoginRedirect() {
   const navigate = useNavigate()
@@ -54,8 +70,13 @@ function AppRoutes() {
 
   return (
     <>
+      <OnboardingRedirect />
       <OptionalLoginRedirect />
       <Routes>
+        <Route
+          path="/onboarding"
+          element={<OnboardingPage onDone={() => navigate(paths.home())} onBack={() => navigate(paths.home())} />}
+        />
         <Route path="/login" element={<LoginScreen />} />
         <Route
           path="/"
