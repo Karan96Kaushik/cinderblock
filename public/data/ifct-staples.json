@@ -1,0 +1,102 @@
+[
+  {
+    "id": "ifct:roti-wheat",
+    "name": "Roti (wheat)",
+    "source": "ifct",
+    "kcal": 297,
+    "protein_g": 9.7,
+    "carbs_g": 58.6,
+    "fat_g": 2.6,
+    "aliases": ["chapati", "phulka", "wheat roti"]
+  },
+  {
+    "id": "ifct:rice-boiled",
+    "name": "Rice, boiled",
+    "source": "ifct",
+    "kcal": 130,
+    "protein_g": 2.7,
+    "carbs_g": 28.2,
+    "fat_g": 0.3,
+    "aliases": ["white rice", "steamed rice", "chawal"]
+  },
+  {
+    "id": "ifct:dal-moong",
+    "name": "Moong dal, cooked",
+    "source": "ifct",
+    "kcal": 105,
+    "protein_g": 7.1,
+    "carbs_g": 17.6,
+    "fat_g": 0.4,
+    "aliases": ["yellow dal", "dal", "lentil curry"]
+  },
+  {
+    "id": "ifct:paneer",
+    "name": "Paneer",
+    "source": "ifct",
+    "kcal": 265,
+    "protein_g": 18.3,
+    "carbs_g": 2.6,
+    "fat_g": 20.8,
+    "aliases": ["cottage cheese", "indian cheese"]
+  },
+  {
+    "id": "ifct:chicken-breast",
+    "name": "Chicken breast, cooked",
+    "source": "ifct",
+    "kcal": 165,
+    "protein_g": 31,
+    "carbs_g": 0,
+    "fat_g": 3.6,
+    "aliases": ["chicken", "grilled chicken"]
+  },
+  {
+    "id": "ifct:egg-boiled",
+    "name": "Egg, boiled",
+    "source": "ifct",
+    "kcal": 155,
+    "protein_g": 12.6,
+    "carbs_g": 1.1,
+    "fat_g": 10.6,
+    "aliases": ["anda", "eggs"]
+  },
+  {
+    "id": "ifct:curd",
+    "name": "Curd (dahi)",
+    "source": "ifct",
+    "kcal": 60,
+    "protein_g": 3.5,
+    "carbs_g": 4.7,
+    "fat_g": 3.3,
+    "aliases": ["yogurt", "plain yogurt"]
+  },
+  {
+    "id": "ifct:banana",
+    "name": "Banana",
+    "source": "ifct",
+    "kcal": 89,
+    "protein_g": 1.1,
+    "carbs_g": 22.8,
+    "fat_g": 0.3,
+    "aliases": ["kela"]
+  },
+  {
+    "id": "ifct:oats",
+    "name": "Oats, cooked",
+    "source": "usda",
+    "kcal": 71,
+    "protein_g": 2.5,
+    "carbs_g": 12,
+    "fat_g": 1.5,
+    "aliases": ["oatmeal", "porridge"]
+  },
+  {
+    "id": "ifct:whey",
+    "name": "Whey protein scoop",
+    "source": "manual",
+    "kcal": 120,
+    "protein_g": 24,
+    "carbs_g": 3,
+    "fat_g": 1,
+    "aliases": ["protein shake", "whey isolate"]
+  }
+]

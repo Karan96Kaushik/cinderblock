@@ -10,3 +10,10 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+/** Native BarcodeDetector (Chrome Android); iOS uses zxing-wasm fallback. */
+declare class BarcodeDetector {
+  constructor(options?: { formats?: string[] })
+  static getSupportedFormats(): Promise<string[]>
+  detect(source: ImageBitmapSource): Promise<Array<{ rawValue: string }>>
+}
