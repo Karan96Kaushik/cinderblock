@@ -2,7 +2,10 @@ import type { AppSettings } from '@/lib/settings'
 import type { ActivePlanPayload } from '@/lib/active-plan'
 import type { TrainingLogsBackup } from '@/lib/training-backup'
 import type { ProgramDocument } from '@/lib/program-json'
+
+import type { BcaDocument } from '@/lib/bca/schema'
 import type { V2Database } from '@/lib/v2/database.types'
+
 
 export type UserSettingsRow = {
   user_id: string
@@ -53,6 +56,45 @@ export type UserProgramVersionRow = {
   source: string
   note: string | null
   created_at: string
+}
+
+export type BodyScanSource = 'upload' | 'printout_history' | 'manual'
+export type BodySegmentCode = 'RA' | 'LA' | 'TR' | 'RL' | 'LL'
+
+export type BodyScanRow = {
+  id: string
+  user_id: string
+  device_brand: string | null
+  device_model: string | null
+  scanned_at: string
+  source: BodyScanSource
+  raw_file_path: string | null
+  file_sha256: string | null
+  extraction_confidence: number | null
+  needs_review: boolean
+  reviewed_at: string | null
+  weight_kg: number | null
+  smm_kg: number | null
+  bfm_kg: number | null
+  pbf_pct: number | null
+  ffm_kg: number | null
+  tbw_l: number | null
+  bmr_kcal: number | null
+  visceral_fat_level: number | null
+  phase_angle_deg: number | null
+  score: number | null
+  data: BcaDocument
+  created_at: string
+  updated_at: string
+}
+
+export type BodyScanSegmentRow = {
+  scan_id: string
+  segment: BodySegmentCode
+  lean_kg: number | null
+  lean_pct_ideal: number | null
+  fat_kg: number | null
+  fat_pct_ideal: number | null
 }
 
 export type Database = {
@@ -153,6 +195,43 @@ export type Database = {
         Update: {
           note?: string | null
         }
+        Relationships: []
+      }
+      body_scans: {
+        Row: BodyScanRow
+        Insert: {
+          id?: string
+          user_id: string
+          device_brand?: string | null
+          device_model?: string | null
+          scanned_at: string
+          source?: BodyScanSource
+          raw_file_path?: string | null
+          file_sha256?: string | null
+          extraction_confidence?: number | null
+          needs_review?: boolean
+          reviewed_at?: string | null
+          weight_kg?: number | null
+          smm_kg?: number | null
+          bfm_kg?: number | null
+          pbf_pct?: number | null
+          ffm_kg?: number | null
+          tbw_l?: number | null
+          bmr_kcal?: number | null
+          visceral_fat_level?: number | null
+          phase_angle_deg?: number | null
+          score?: number | null
+          data?: BcaDocument
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<BodyScanRow>
+        Relationships: []
+      }
+      body_scan_segments: {
+        Row: BodyScanSegmentRow
+        Insert: BodyScanSegmentRow
+        Update: Partial<BodyScanSegmentRow>
         Relationships: []
       }
     }

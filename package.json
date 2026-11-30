@@ -15,8 +15,10 @@
     "amplify:secret:vertex": "npx ampx sandbox secret set GOOGLE_VERTEX_ACCESS_TOKEN",
     "amplify:secret:vertex-sa": "npx ampx sandbox secret set GOOGLE_VERTEX_SERVICE_ACCOUNT",
     "amplify:secret:vertex-project": "npx ampx sandbox secret set GOOGLE_VERTEX_PROJECT_ID",
+
     "test": "vitest run",
     "test:vertex": "tsx scripts/test-cerebras-program.ts"
+
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

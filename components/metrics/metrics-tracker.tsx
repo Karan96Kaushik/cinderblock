@@ -6,6 +6,7 @@ import { Haptic } from '@/lib/haptics'
 import { useAuth } from '@/hooks/use-auth'
 import { readBodyMetrics, saveBodyMetrics } from '@/lib/sync/storage'
 import { TRAINING_LOG_EVENT } from '@/lib/sync/events'
+import { BcaUploadPanel } from '@/components/metrics/bca-upload'
 
 export type MetricEntry = {
   date: string
@@ -174,6 +175,8 @@ export function MetricsTracker({ onBack }: MetricsTrackerProps) {
             Log weight and measurements weekly to track progress over time.
           </p>
         </div>
+
+        <BcaUploadPanel />
 
         {/* Latest snapshot */}
         {latestEntry && (
