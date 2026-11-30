@@ -1,5 +1,6 @@
 import outputs from '@/amplify_outputs.json'
 import { supabase } from '@/utils/supabase'
+import { unwrapFunctionUrlJson } from '@/lib/amplify/function-url-json'
 import type { CoachReply } from '@/lib/ai-chat/coach-reply'
 import { type AiChatMode, type ChatTurn } from '@/lib/ai-chat'
 import type { ProgramDocument, ProgramIssue } from '@/lib/program-json'
@@ -98,6 +99,11 @@ async function authorizedFetch(
   return response
 }
 
+async function readFunctionJson(response: Response): Promise<unknown> {
+  const payload = await response.json()
+  return unwrapFunctionUrlJson(payload)
+}
+
 export type CoachChatRequest = {
   mode: AiChatMode
   runningSummary: string
@@ -128,7 +134,7 @@ export async function requestAiCoach(request: CoachChatRequest): Promise<CoachRe
     { signal: request.signal },
   )
 
-  const payload = (await response.json().catch(() => ({}))) as {
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as {
     ok?: boolean
     error?: string
     reply?: CoachReply
@@ -176,7 +182,7 @@ export async function extractPlanJson(args: {
   const response = await authorizedFetch(url, args)
   let payload: ExtractJsonSuccess | ExtractJsonFailure
   try {
-    payload = (await response.json()) as ExtractJsonSuccess | ExtractJsonFailure
+    payload = (await readFunctionJson(response)) as ExtractJsonSuccess | ExtractJsonFailure
   } catch {
     throw new AiHttpError(response.status, `AI extract returned non-JSON (HTTP ${response.status})`)
   }
@@ -210,7 +216,7 @@ export async function reportAiChatIssue(args: {
   }
 
   const response = await authorizedFetch(url, args)
-  const payload = (await response.json().catch(() => ({}))) as {
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as {
     ok?: boolean
     reportId?: string
     error?: string
@@ -277,7 +283,7 @@ export async function parseBcaUpload(args: {
   }
 
   const response = await authorizedFetch(url, args, { signal: args.signal })
-  const payload = (await response.json().catch(() => ({}))) as ParseBcaResponse & {
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as ParseBcaResponse & {
     error?: string
   }
 
@@ -303,7 +309,7 @@ export async function judgePlanScope(
   }
 
   const response = await authorizedFetch(url, args)
-  const payload = (await response.json().catch(() => ({}))) as {
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as {
     ok?: boolean
     error?: string
     verdict?: string
@@ -365,7 +371,7 @@ export async function identifyFoodWithAi(args: {
   }
 
   const response = await authorizedFetch(url, args, { signal: args.signal })
-  const payload = (await response.json().catch(() => ({}))) as {
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as {
     ok?: boolean
     error?: string
     result?: FoodIdentifySuccess['result']

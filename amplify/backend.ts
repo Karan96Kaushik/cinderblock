@@ -1,5 +1,5 @@
 import { defineBackend } from '@aws-amplify/backend'
-import { FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda'
+import { FunctionUrlAuthType, HttpMethod, InvokeMode } from 'aws-cdk-lib/aws-lambda'
 import { amplifyTest } from './functions/test/resource'
 import { aiExtractJson } from './functions/ai-extract-json/resource'
 import { aiChat } from './functions/ai-chat/resource'
@@ -34,41 +34,34 @@ const cors = {
   allowedMethods: [HttpMethod.POST],
 }
 
-const testFunctionUrl = backend.amplifyTest.resources.lambda.addFunctionUrl({
+/**
+ * Handlers return an API Gateway proxy result. Lambda copies `body` to the
+ * HTTP response only when the Function URL invoke mode is BUFFERED.
+ *
+ * ai-chat used to set RESPONSE_STREAM. Dropping `invokeMode` does not clear
+ * that on an existing URL: the URL keeps streaming and the HTTP body becomes
+ * the proxy object (`{"statusCode":200,"body":"{\"ok\":true,...}"}`).
+ * Set BUFFERED on every URL so a deploy writes the property explicitly.
+ */
+const functionUrlOptions = {
   authType: FunctionUrlAuthType.NONE,
   cors,
-})
+  invokeMode: InvokeMode.BUFFERED,
+}
 
-const aiExtractJsonUrl = backend.aiExtractJson.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const testFunctionUrl = backend.amplifyTest.resources.lambda.addFunctionUrl(functionUrlOptions)
 
-const aiChatUrl = backend.aiChat.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const aiExtractJsonUrl = backend.aiExtractJson.resources.lambda.addFunctionUrl(functionUrlOptions)
 
-const reportIssueUrl = backend.reportIssue.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const aiChatUrl = backend.aiChat.resources.lambda.addFunctionUrl(functionUrlOptions)
 
-const aiScopeJudgeUrl = backend.aiScopeJudge.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const reportIssueUrl = backend.reportIssue.resources.lambda.addFunctionUrl(functionUrlOptions)
 
+const aiScopeJudgeUrl = backend.aiScopeJudge.resources.lambda.addFunctionUrl(functionUrlOptions)
 
-const aiFoodLogUrl = backend.aiFoodLog.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const aiFoodLogUrl = backend.aiFoodLog.resources.lambda.addFunctionUrl(functionUrlOptions)
 
-const aiParseBcaUrl = backend.aiParseBca.resources.lambda.addFunctionUrl({
-  authType: FunctionUrlAuthType.NONE,
-  cors,
-})
+const aiParseBcaUrl = backend.aiParseBca.resources.lambda.addFunctionUrl(functionUrlOptions)
 
 backend.addOutput({
   custom: {

@@ -3,6 +3,10 @@ import type { APIGatewayProxyResultV2, LambdaFunctionURLEvent } from 'aws-lambda
 /**
  * Do not set Access-Control-* here. Function URL CORS in amplify/backend.ts
  * owns those headers. Duplicating them produces invalid combined values.
+ *
+ * This is one proxy result, not a second wrap. `body` is the JSON the client
+ * should see. That happens only for a BUFFERED Function URL — RESPONSE_STREAM
+ * writes this whole object out as the HTTP body.
  */
 export const jsonHeaders = {
   'Content-Type': 'application/json',
