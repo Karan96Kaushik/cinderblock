@@ -5,6 +5,7 @@ import { aiExtractJson } from './functions/ai-extract-json/resource'
 import { aiChat } from './functions/ai-chat/resource'
 import { reportIssue } from './functions/report-issue/resource'
 import { aiScopeJudge } from './functions/ai-scope-judge/resource'
+import { aiParseBca } from './functions/ai-parse-bca/resource'
 
 /**
  * Amplify Gen 2 backend — functions only.
@@ -20,6 +21,7 @@ const backend = defineBackend({
   aiChat,
   reportIssue,
   aiScopeJudge,
+  aiParseBca,
 })
 
 const cors = {
@@ -54,6 +56,11 @@ const aiScopeJudgeUrl = backend.aiScopeJudge.resources.lambda.addFunctionUrl({
   cors,
 })
 
+const aiParseBcaUrl = backend.aiParseBca.resources.lambda.addFunctionUrl({
+  authType: FunctionUrlAuthType.NONE,
+  cors,
+})
+
 backend.addOutput({
   custom: {
     testFunctionUrl: testFunctionUrl.url,
@@ -61,5 +68,6 @@ backend.addOutput({
     aiChatUrl: aiChatUrl.url,
     reportIssueUrl: reportIssueUrl.url,
     aiScopeJudgeUrl: aiScopeJudgeUrl.url,
+    aiParseBcaUrl: aiParseBcaUrl.url,
   },
 })

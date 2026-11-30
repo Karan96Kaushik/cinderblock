@@ -7,6 +7,8 @@ import {
   type ChatTurn,
 } from '@/lib/ai-chat'
 import type { ProgramDocument, ProgramIssue } from '@/lib/program-json'
+import type { BcaDocument } from '@/lib/bca/schema'
+import type { SanityIssue } from '@/lib/bca/sanity'
 
 type AmplifyOutputsCustom = {
   testFunctionUrl?: string
@@ -14,6 +16,7 @@ type AmplifyOutputsCustom = {
   aiChatUrl?: string
   reportIssueUrl?: string
   aiScopeJudgeUrl?: string
+  aiParseBcaUrl?: string
 }
 
 function getCustom(): AmplifyOutputsCustom {
@@ -35,6 +38,10 @@ export function isReportIssueConfigured(): boolean {
 
 export function isScopeJudgeConfigured(): boolean {
   return Boolean(readUrl('aiScopeJudgeUrl'))
+}
+
+export function isBcaParseConfigured(): boolean {
+  return Boolean(readUrl('aiParseBcaUrl'))
 }
 
 async function getAccessToken(): Promise<string> {
@@ -286,6 +293,53 @@ export type ScopeJudgeRequest = {
   recentTurns: ChatTurn[]
   previousPlan: string
   proposedPlan: string
+}
+
+export type ParseBcaResponse =
+  | {
+      ok: true
+      storagePath: string
+      fileSha256: string | null
+      document: BcaDocument
+      needsReview: boolean
+      lowConfidenceFields: string[]
+      sanityIssues: SanityIssue[]
+    }
+  | {
+      ok: false
+      error?: string
+      reason?: string
+      storagePath?: string
+      fileSha256?: string | null
+    }
+
+export async function parseBcaUpload(args: {
+  storagePath: string
+  mimeType: string
+  fileSha256: string
+  signal?: AbortSignal
+}): Promise<ParseBcaResponse> {
+  const url = readUrl('aiParseBcaUrl')
+  if (!url) {
+    throw new Error(
+      'BCA parse URL is not set. Run `npx ampx sandbox` so amplify_outputs.json includes custom.aiParseBcaUrl.',
+    )
+  }
+
+  const response = await authorizedFetch(url, args, { signal: args.signal })
+  const payload = (await response.json().catch(() => ({}))) as ParseBcaResponse & {
+    error?: string
+  }
+
+  if (!response.ok) {
+    throw new AiHttpError(
+      response.status,
+      payload.error ?? `BCA parse failed (HTTP ${response.status})`,
+      payload,
+    )
+  }
+
+  return payload
 }
 
 export async function judgePlanScope(
