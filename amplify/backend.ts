@@ -1,5 +1,5 @@
 import { defineBackend } from '@aws-amplify/backend'
-import { FunctionUrlAuthType, HttpMethod, InvokeMode } from 'aws-cdk-lib/aws-lambda'
+import { FunctionUrlAuthType, HttpMethod } from 'aws-cdk-lib/aws-lambda'
 import { amplifyTest } from './functions/test/resource'
 import { aiExtractJson } from './functions/ai-extract-json/resource'
 import { aiChat } from './functions/ai-chat/resource'
@@ -47,7 +47,6 @@ const aiExtractJsonUrl = backend.aiExtractJson.resources.lambda.addFunctionUrl({
 const aiChatUrl = backend.aiChat.resources.lambda.addFunctionUrl({
   authType: FunctionUrlAuthType.NONE,
   cors,
-  invokeMode: InvokeMode.RESPONSE_STREAM,
 })
 
 const reportIssueUrl = backend.reportIssue.resources.lambda.addFunctionUrl({

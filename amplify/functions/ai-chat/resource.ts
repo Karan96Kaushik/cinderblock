@@ -1,10 +1,7 @@
 import { defineFunction, secret } from '@aws-amplify/backend'
 import { normalizeSupabaseUrl } from '../_shared/supabaseUrl'
 
-/**
- * Streaming conversational workout-plan chat via Google Vertex.
- * Function URL must use InvokeMode.RESPONSE_STREAM (see amplify/backend.ts).
- */
+/** Structured JSON coach replies via Google Vertex (v2 — non-streaming). */
 export const aiChat = defineFunction({
   name: 'ai-chat',
   entry: './handler.ts',

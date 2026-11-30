@@ -5,7 +5,8 @@ import { useActiveProgram } from '@/hooks/use-active-program'
 import { useWorkoutAIChat, type AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
 import type { AiChatMode } from '@/lib/ai-chat'
 import { CyberGrid } from '@/components/cyber-grid'
-import { ChatMarkdown } from '@/components/gym/ai-chat/chat-markdown'
+import { CoachAssistantBubble } from '@/components/gym/ai-chat/coach-assistant-bubble'
+import { programToPlaintext } from '@/lib/ai-chat'
 import { paths } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { formatProgramVersionLabel } from '@/lib/program-version'
@@ -17,7 +18,21 @@ type AiChatPageProps = {
   onRequestLogin: () => void
 }
 
-function Bubble({ message }: { message: AiChatUiMessage }) {
+type BubbleProps = {
+  message: AiChatUiMessage
+  onChipSelect?: (chip: string) => void
+  onClarificationSelect?: (option: string) => void
+  onAcceptChange?: (cardId: string) => void
+  onUndoChange?: (cardId: string) => void
+}
+
+function Bubble({
+  message,
+  onChipSelect,
+  onClarificationSelect,
+  onAcceptChange,
+  onUndoChange,
+}: BubbleProps) {
   if (message.role === 'system') {
     return (
       <div className="flex justify-start">
@@ -41,13 +56,14 @@ function Bubble({ message }: { message: AiChatUiMessage }) {
       >
         {isUser ? (
           message.content
-        ) : message.content ? (
-          <ChatMarkdown content={message.content} />
-        ) : message.streaming ? (
-          <span className="text-muted-foreground">Thinking…</span>
-        ) : null}
-        {message.streaming && (
-          <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-neon-orange/80 animate-pulse" />
+        ) : (
+          <CoachAssistantBubble
+            message={message}
+            onChipSelect={onChipSelect}
+            onClarificationSelect={onClarificationSelect}
+            onAcceptChange={onAcceptChange}
+            onUndoChange={onUndoChange}
+          />
         )}
       </div>
     </div>
@@ -92,8 +108,8 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [showPlanPreview])
 
-  const planDraft = chat.session.plaintextDraft
-  const hasRevisedPlan = chat.session.hasPlanDraft
+  const planDraft = programToPlaintext(chat.session.programDraft)
+  const hasRevisedPlan = chat.session.hasProgramChanges
   /** Dot on the Plan button when the AI produced a revision the user hasn't opened yet. */
   const hasUnseenRevision = hasRevisedPlan && Boolean(planDraft) && planDraft !== viewedDraft
 
@@ -106,18 +122,24 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   // only when the action it represents actually applies right now.
   const showViewPlan = Boolean(planDraft.trim())
   const showRevert = chat.canRevert
-  const showSave = Boolean(planDraft.trim()) && (chat.session.planReady || hasRevisedPlan)
+  const showSave = hasRevisedPlan && chat.canSave
   const showAnyPrompt = showViewPlan || showRevert || showSave
 
   const title = 'Discuss with AI'
   const placeholder = 'Ask anything, or say what to change…'
+
+  async function handleSendWithText(value: string) {
+    const sent = await chat.sendMessage(value)
+    if (!sent) {
+      setInput((current) => current || value)
+    }
+  }
 
   async function handleSend() {
     const value = input
     setInput('')
     const sent = await chat.sendMessage(value)
     if (!sent) {
-      // Failed or cancelled exchanges pop the user bubble, so give the text back.
       setInput((current) => current || value)
     }
   }
@@ -214,21 +236,22 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
                 swaps, a full redesign, whatever.
               </p>
               <p className="font-mono text-xs text-muted-foreground leading-relaxed">
-                Each request is split into steps and finished in that reply. Open View Plan, then
-                Save when the draft looks right.
+                Replies are short with tappable chips. Plan edits show as cards you can undo. Save
+                when the draft looks right.
               </p>
             </div>
           )}
 
           {chat.messages.map((message) => (
-            <Bubble key={message.id} message={message} />
+            <Bubble
+              key={message.id}
+              message={message}
+              onChipSelect={(chip) => void handleSendWithText(chip)}
+              onClarificationSelect={(option) => void handleSendWithText(option)}
+              onAcceptChange={(cardId) => chat.acceptChangeCard(message.id, cardId)}
+              onUndoChange={(cardId) => chat.undoChangeCard(message.id, cardId)}
+            />
           ))}
-
-          {chat.isJudging && (
-            <div className="rounded-lg border border-border home-surface px-3 py-2 font-mono text-xs text-muted-foreground">
-              Checking that these changes stay within what you asked for…
-            </div>
-          )}
 
           {chat.error && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
@@ -335,20 +358,13 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
                 void handleSend()
               }
             }}
-            disabled={chat.isStreaming || chat.isJudging || chat.isSaving}
+            disabled={chat.isStreaming || chat.isSaving}
             placeholder={placeholder}
             rows={1}
             aria-label="Message"
             className="flex-1 min-h-[48px] max-h-40 resize-none overflow-y-auto rounded-lg border border-border bg-background px-3 py-3 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-neon-orange/60 leading-relaxed"
           />
-          {chat.isJudging ? (
-            <div
-              className="min-h-[48px] min-w-[48px] rounded-lg border border-border text-muted-foreground flex items-center justify-center shrink-0"
-              aria-label="Checking change scope"
-            >
-              <Loader2 className="w-4 h-4 animate-spin" />
-            </div>
-          ) : chat.isStreaming ? (
+          {chat.isStreaming ? (
             <button
               type="button"
               onClick={chat.cancelStream}
@@ -419,7 +435,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
             <div className="shrink-0 border-t border-border/60 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3">
               <p className="flex-1 font-mono text-[10px] text-muted-foreground leading-relaxed">
                 {chat.canSave || saveSuccess
-                  ? 'Saving converts this draft into your active program.'
+                  ? 'Saving applies this program as your active plan.'
                   : hasRevisedPlan
                     ? 'Finish the conversation before saving.'
                     : 'No AI changes yet — ask for edits in the chat.'}

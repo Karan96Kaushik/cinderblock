@@ -2,27 +2,26 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_SCHEMA_VERSION,
-  diffPlaintextPlans,
+  applyPlanChangeOps,
+  checkOpsScope,
   foldOverflowIntoSummary,
-  parseAssistantPayload,
-  programToPlaintext,
-  stripPlanBlock,
+  planChangeCardsFromOps,
+  programToCoachContext,
   trimRecentTurns,
   type AiChatMode,
   type ChatTurn,
+  type PlanChangeCard,
 } from '@/lib/ai-chat'
 import {
   AuthRequiredError,
-  extractPlanJson,
   isAiChatConfigured,
   isReportIssueConfigured,
-  isScopeJudgeConfigured,
-  judgePlanScope,
   reportAiChatIssue,
-  streamAiChat,
-  type ScopeJudgeResult,
+  requestAiCoach,
 } from '@/lib/amplify/ai-functions'
 import { writeActiveProgram, getActiveProgram, getActiveProgramId } from '@/lib/active-plan'
+import { getDefaultFoundationProgram } from '@/lib/active-plan'
+import { createProgramTemplate } from '@/lib/program-json/template'
 import { validateProgramDocument, type ProgramDocument, type ProgramIssue } from '@/lib/program-json'
 import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
 import { readDefaultRunningPlan } from '@/lib/running'
@@ -33,12 +32,11 @@ const STORAGE_PREFIX = 'cinderblock_ai_chat_'
 export type AiChatSessionState = {
   sessionId: string
   mode: AiChatMode
+  schemaVersion: string
   runningSummary: string
   recentTurns: ChatTurn[]
-  plaintextDraft: string
-  planReady: boolean
-  /** Soft gate: true once an assistant turn included a full plan block. */
-  hasPlanDraft: boolean
+  programDraft: ProgramDocument
+  hasProgramChanges: boolean
   chatHistoryFull: ChatTurn[]
 }
 
@@ -47,9 +45,20 @@ export type AiChatUiMessage = {
   role: ChatRoleUi
   content: string
   streaming?: boolean
+  detail?: string
+  changeCards?: PlanChangeCard[]
+  chips?: string[]
+  clarification?: { question: string; options: string[] }
 }
 
 type ChatRoleUi = 'user' | 'assistant' | 'system'
+
+type TurnCheckpoint = {
+  session: AiChatSessionState
+  messages: AiChatUiMessage[]
+  programBeforeTurn: ProgramDocument
+  turnOps: PlanChangeCard[]
+}
 
 function storageKey(sessionId: string) {
   return `${STORAGE_PREFIX}${sessionId}`
@@ -70,6 +79,44 @@ function isChatTurn(value: unknown): value is ChatTurn {
   )
 }
 
+function isProgramDocument(value: unknown): value is ProgramDocument {
+  const validated = validateProgramDocument(value)
+  return validated.ok
+}
+
+function migrateSession(
+  parsed: Record<string, unknown>,
+  mode: AiChatMode,
+  currentProgram?: ProgramDocument | null,
+): AiChatSessionState | null {
+  if (parsed.schemaVersion === AI_CHAT_SCHEMA_VERSION && isProgramDocument(parsed.programDraft)) {
+    return parsed as unknown as AiChatSessionState
+  }
+
+  const baseProgram =
+    mode === 'create'
+      ? createProgramTemplate({ name: 'New program' })
+      : currentProgram ?? getDefaultFoundationProgram()
+
+  if (typeof parsed.sessionId !== 'string') return null
+  const chatMode = parsed.mode === 'edit' || parsed.mode === 'discuss' || parsed.mode === 'create'
+    ? parsed.mode
+    : mode
+
+  return {
+    sessionId: parsed.sessionId,
+    mode: chatMode,
+    schemaVersion: AI_CHAT_SCHEMA_VERSION,
+    runningSummary: typeof parsed.runningSummary === 'string' ? parsed.runningSummary : '',
+    recentTurns: Array.isArray(parsed.recentTurns) ? parsed.recentTurns.filter(isChatTurn) : [],
+    programDraft: baseProgram,
+    hasProgramChanges: false,
+    chatHistoryFull: Array.isArray(parsed.chatHistoryFull)
+      ? parsed.chatHistoryFull.filter(isChatTurn)
+      : [],
+  }
+}
+
 function isValidSessionState(value: unknown): value is AiChatSessionState {
   if (!value || typeof value !== 'object') return false
   const state = value as AiChatSessionState
@@ -77,22 +124,29 @@ function isValidSessionState(value: unknown): value is AiChatSessionState {
     typeof state.sessionId === 'string' &&
     (state.mode === 'create' || state.mode === 'edit' || state.mode === 'discuss') &&
     typeof state.runningSummary === 'string' &&
-    typeof state.plaintextDraft === 'string' &&
-    typeof state.planReady === 'boolean' &&
-    typeof state.hasPlanDraft === 'boolean' &&
+    typeof state.hasProgramChanges === 'boolean' &&
     Array.isArray(state.recentTurns) &&
     state.recentTurns.every(isChatTurn) &&
     Array.isArray(state.chatHistoryFull) &&
-    state.chatHistoryFull.every(isChatTurn)
+    state.chatHistoryFull.every(isChatTurn) &&
+    isProgramDocument(state.programDraft)
   )
 }
 
-function loadSession(sessionId: string): AiChatSessionState | null {
+function loadSession(
+  sessionId: string,
+  mode: AiChatMode,
+  currentProgram?: ProgramDocument | null,
+): AiChatSessionState | null {
   try {
     const raw = localStorage.getItem(storageKey(sessionId))
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
-    return isValidSessionState(parsed) ? parsed : null
+    if (isValidSessionState(parsed)) return parsed
+    if (parsed && typeof parsed === 'object') {
+      return migrateSession(parsed as Record<string, unknown>, mode, currentProgram)
+    }
+    return null
   } catch {
     return null
   }
@@ -115,9 +169,15 @@ function slugProgramId(name: string): string {
   return `ai-${slug || 'plan'}-${Date.now()}`
 }
 
+function initialProgram(mode: AiChatMode, currentProgram?: ProgramDocument | null): ProgramDocument {
+  if (mode === 'create') {
+    return createProgramTemplate({ name: 'New program' })
+  }
+  return structuredClone(currentProgram ?? getDefaultFoundationProgram())
+}
+
 export type UseWorkoutAIChatOptions = {
   mode: AiChatMode
-  /** Existing program for edit/discuss — converted to plaintext on first load. */
   currentProgram?: ProgramDocument | null
   userId: string | null
   sessionId?: string
@@ -127,57 +187,27 @@ export type SaveDraftResult =
   | { ok: true; plan: ProgramDocument; programId: string }
   | {
       ok: false
-      reason:
-        | 'validation_failed'
-        | 'client_validation_failed'
-        | 'extract_error'
-        | 'auth'
-        | 'scope_rejected'
+      reason: 'validation_failed' | 'client_validation_failed' | 'scope_rejected' | 'auth'
       message: string
-      attempts?: unknown
       validatorErrors?: ProgramIssue[]
     }
-
-function formatScopeRejection(result: ScopeJudgeResult): string {
-  const extras = result.extraChanges.slice(0, 8)
-  const extraBlock =
-    extras.length > 0
-      ? `\n\nExtra changes that were not applied:\n${extras.map((item) => `- ${item}`).join('\n')}`
-      : ''
-  return `Those edits were too broad, so the plan was not updated.\n\n${result.reason}${extraBlock}\n\nAsk for a smaller change, or confirm the extras if you actually want them.`
-}
-
-function scopeIssuesFromJudge(result: ScopeJudgeResult): ProgramIssue[] {
-  const extras =
-    result.extraChanges.length > 0 ? result.extraChanges : [result.reason]
-  return extras.map((message, index) => ({
-    severity: 'error' as const,
-    path: 'scope',
-    code: 'overreach',
-    message: extras.length > 1 ? `${index + 1}. ${message}` : message,
-  }))
-}
 
 export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   const { mode, currentProgram, userId } = options
   const [session, setSession] = useState<AiChatSessionState>(() => {
     const sessionId = options.sessionId ?? createSessionId()
-    const existing = typeof window !== 'undefined' ? loadSession(sessionId) : null
+    const existing =
+      typeof window !== 'undefined' ? loadSession(sessionId, mode, currentProgram) : null
     if (existing) return existing
-
-    const initialDraft =
-      (mode === 'edit' || mode === 'discuss') && currentProgram
-        ? programToPlaintext(currentProgram)
-        : ''
 
     return {
       sessionId,
       mode,
+      schemaVersion: AI_CHAT_SCHEMA_VERSION,
       runningSummary: '',
       recentTurns: [],
-      plaintextDraft: initialDraft,
-      planReady: false,
-      hasPlanDraft: false,
+      programDraft: initialProgram(mode, currentProgram),
+      hasProgramChanges: false,
       chatHistoryFull: [],
     }
   })
@@ -191,31 +221,22 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     }))
   })
 
-  const [isStreaming, setIsStreaming] = useState(false)
-  const [isJudging, setIsJudging] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isReporting, setIsReporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [needsReauth, setNeedsReauth] = useState(false)
   const [reportSentId, setReportSentId] = useState<string | null>(null)
   const [hardFailure, setHardFailure] = useState<{
-    attempts?: unknown
     validatorErrors?: ProgramIssue[]
     message: string
   } | null>(null)
-  const [checkpoint, setCheckpoint] = useState<{
-    session: AiChatSessionState
-    messages: AiChatUiMessage[]
-  } | null>(null)
+  const [checkpoint, setCheckpoint] = useState<TurnCheckpoint | null>(null)
 
   const abortRef = useRef<AbortController | null>(null)
   const messagesRef = useRef(messages)
   messagesRef.current = messages
-  const baselinePlaintextRef = useRef(
-    (mode === 'edit' || mode === 'discuss') && currentProgram
-      ? programToPlaintext(currentProgram)
-      : '',
-  )
+  const baselineProgramRef = useRef(initialProgram(mode, currentProgram))
 
   useEffect(() => {
     persistSession(session)
@@ -225,11 +246,10 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     setSession((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  /** Returns true when the exchange completed; false lets callers restore the input. */
   const sendMessage = useCallback(
     async (rawMessage: string): Promise<boolean> => {
       const newMessage = rawMessage.trim()
-      if (!newMessage || isStreaming || isSaving || isJudging) return false
+      if (!newMessage || isLoading || isSaving) return false
 
       if (newMessage.length > AI_CHAT_MAX_MESSAGE_CHARS) {
         setError(
@@ -248,10 +268,12 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       setHardFailure(null)
       setReportSentId(null)
 
-      // Snapshot pre-turn state so the user can revert this exchange.
-      const undoSnapshot = {
+      const programBeforeTurn = structuredClone(session.programDraft)
+      const undoSnapshot: TurnCheckpoint = {
         session: structuredClone(session),
         messages: messagesRef.current.map((message) => ({ ...message })),
+        programBeforeTurn,
+        turnOps: [],
       }
 
       const userTurn: ChatTurn = { role: 'user', content: newMessage }
@@ -260,13 +282,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       const trimmed = trimRecentTurns(withUser)
       let runningSummary = foldOverflowIntoSummary(session.runningSummary, trimmed.overflow)
 
-      // Sent on every turn (not just the first) so the model always edits the
-      // real ground-truth plan text instead of reconstructing it from a lossy
-      // running summary / trimmed chat history. That reconstruction is what
-      // caused "confirmed" edits to come back as full rewrites: once the
-      // model lost sight of the exact plan text, it had no choice but to
-      // regenerate one from memory, which the scope auditor then rejected.
-      const currentPlanContext = session.plaintextDraft.trim() ? session.plaintextDraft : null
+      const programContext = programToCoachContext(session.programDraft)
 
       setMessages((prev) => [
         ...prev,
@@ -274,96 +290,61 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         { id: `a-${Date.now()}`, role: 'assistant', content: '', streaming: true },
       ])
 
-      setIsStreaming(true)
+      setIsLoading(true)
       const controller = new AbortController()
       abortRef.current = controller
 
-      let assembled = ''
       try {
-        assembled = await streamAiChat({
+        const reply = await requestAiCoach({
           mode: session.mode,
           runningSummary,
-          currentPlanContext,
-          recentTurns: trimmed.recentTurns.slice(0, -1), // exclude the new user turn; it's in newMessage
+          programContext,
+          recentTurns: trimmed.recentTurns.slice(0, -1),
           newMessage,
           signal: controller.signal,
-          onDelta: (chunk) => {
-            assembled += chunk
-            const live = parseAssistantPayload(assembled, { streaming: true }).displayText
-            setMessages((prev) => {
-              const copy = [...prev]
-              const last = copy[copy.length - 1]
-              if (last?.role === 'assistant') {
-                copy[copy.length - 1] = { ...last, content: live, streaming: true }
-              }
-              return copy
-            })
-          },
         })
 
-        const parsed = parseAssistantPayload(assembled)
-        if (parsed.runningSummary) {
-          runningSummary = parsed.runningSummary
+        if (reply.runningSummary?.trim()) {
+          runningSummary = reply.runningSummary.trim()
         }
 
-        let displayText = parsed.displayText
-        let nextDraft = parsed.plaintextDraft ?? session.plaintextDraft
-        let hasPlanDraft = session.hasPlanDraft || Boolean(parsed.plaintextDraft)
-        let planReady = session.planReady || parsed.planReady
-        let scopeRejected: ScopeJudgeResult | null = null
+        let nextProgram = session.programDraft
+        let hasProgramChanges = session.hasProgramChanges
+        const changeCards = planChangeCardsFromOps(reply.changes, `turn-${Date.now()}`)
+        undoSnapshot.turnOps = changeCards
 
-        const proposedDraft = parsed.plaintextDraft
-        const previousDraft = session.plaintextDraft
-        const planChanged =
-          Boolean(proposedDraft) &&
-          diffPlaintextPlans(previousDraft, proposedDraft ?? '').changed
+        const scope = checkOpsScope({
+          mode: session.mode,
+          userMessage: newMessage,
+          changes: reply.changes,
+        })
 
-        if (planChanged && proposedDraft && isScopeJudgeConfigured()) {
-          setIsJudging(true)
-          try {
-            const judgement = await judgePlanScope({
-              mode: session.mode,
-              stage: 'apply',
-              runningSummary,
-              recentTurns: trimmed.recentTurns,
-              previousPlan: previousDraft,
-              proposedPlan: proposedDraft,
-            })
-            if (judgement.verdict === 'reject') {
-              scopeRejected = judgement
-              nextDraft = previousDraft
-              hasPlanDraft = session.hasPlanDraft
-              planReady = session.planReady
-              displayText = parseAssistantPayload(stripPlanBlock(assembled)).displayText
-              runningSummary = [
-                runningSummary.trim(),
-                `Scope auditor rejected the last plan rewrite: ${judgement.reason}`,
-              ]
-                .filter(Boolean)
-                .join('\n')
-            }
-          } catch (err) {
-            // Infra failures fail open so a judge outage cannot block chatting.
-            console.error('Plan scope check failed; applying draft:', err)
-          } finally {
-            setIsJudging(false)
+        let scopeMessage: string | null = null
+        if (!scope.ok && reply.changes.length > 0) {
+          scopeMessage = `${scope.reason}\n\n${scope.extraChanges.map((line) => `- ${line}`).join('\n')}`
+          nextProgram = programBeforeTurn
+        } else if (reply.changes.length > 0) {
+          const applied = applyPlanChangeOps(programBeforeTurn, reply.changes)
+          if (!applied.ok) {
+            scopeMessage = applied.issues.map((issue) => issue.message).join('\n')
+            nextProgram = programBeforeTurn
+          } else {
+            nextProgram = applied.program
+            hasProgramChanges = true
           }
         }
 
-        const assistantTurn: ChatTurn = { role: 'assistant', content: displayText }
+        const assistantTurn: ChatTurn = { role: 'assistant', content: reply.say }
         const afterAssistant = [...trimmed.recentTurns, assistantTurn]
         const finalTrim = trimRecentTurns(afterAssistant)
         runningSummary = foldOverflowIntoSummary(runningSummary, finalTrim.overflow)
 
-        const historyTurns: ChatTurn[] = [...nextHistory, assistantTurn]
-
         updateSession({
           runningSummary,
           recentTurns: finalTrim.recentTurns,
-          plaintextDraft: nextDraft,
-          planReady,
-          hasPlanDraft,
-          chatHistoryFull: historyTurns,
+          programDraft: nextProgram,
+          hasProgramChanges,
+          chatHistoryFull: [...nextHistory, assistantTurn],
         })
 
         setMessages((prev) => {
@@ -372,21 +353,28 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
           if (last?.role === 'assistant') {
             copy[copy.length - 1] = {
               ...last,
-              content: displayText,
+              content: reply.say,
               streaming: false,
+              detail: reply.detail,
+              changeCards:
+                scope.ok && reply.changes.length > 0 ? changeCards : undefined,
+              chips: reply.chips,
+              clarification: reply.needsClarification,
             }
           }
-          if (scopeRejected) {
+          if (scopeMessage) {
             copy.push({
               id: `sys-${Date.now()}`,
               role: 'system',
-              content: formatScopeRejection(scopeRejected),
+              content: scopeMessage,
             })
           }
           return copy
         })
 
-        setCheckpoint(undoSnapshot)
+        if (!scopeMessage) {
+          setCheckpoint(undoSnapshot)
+        }
         return true
       } catch (err) {
         if (err instanceof AuthRequiredError) {
@@ -400,35 +388,26 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         setMessages((prev) => {
           const copy = [...prev]
           const last = copy[copy.length - 1]
-          if (last?.role === 'assistant' && last.streaming) {
-            copy.pop()
-          }
-          // Also drop the user bubble if the assistant never completed.
+          if (last?.role === 'assistant') copy.pop()
           const maybeUser = copy[copy.length - 1]
-          if (maybeUser?.role === 'user' && maybeUser.content === newMessage) {
-            copy.pop()
-          }
+          if (maybeUser?.role === 'user' && maybeUser.content === newMessage) copy.pop()
           return copy
         })
         return false
       } finally {
-        setIsStreaming(false)
+        setIsLoading(false)
         abortRef.current = null
       }
     },
-    [isSaving, isStreaming, isJudging, session, updateSession],
+    [isLoading, isSaving, session, updateSession],
   )
 
   const canSave =
-    Boolean(session.plaintextDraft.trim()) &&
-    (session.planReady || session.hasPlanDraft) &&
-    !isStreaming &&
-    !isJudging &&
-    !isSaving
+    session.hasProgramChanges && validateProgramDocument(session.programDraft).ok && !isLoading && !isSaving
 
   const saveDraft = useCallback(async (): Promise<SaveDraftResult> => {
     if (!canSave) {
-      return { ok: false, reason: 'extract_error', message: 'Plan is not ready to save yet.' }
+      return { ok: false, reason: 'validation_failed', message: 'Plan is not ready to save yet.' }
     }
     if (!userId) {
       setNeedsReauth(true)
@@ -440,81 +419,44 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     setHardFailure(null)
 
     try {
-      const result = await extractPlanJson({
-        plaintextDraft: session.plaintextDraft,
-        runningSummary: session.runningSummary,
-        schemaVersion: AI_CHAT_SCHEMA_VERSION,
-      })
-
-      if (!result.ok) {
+      const clientValidation = validateProgramDocument(session.programDraft)
+      if (!clientValidation.ok) {
         const failure = {
-          attempts: result.attempts,
-          validatorErrors: result.validatorErrors,
-          message:
-            result.error ??
-            (result.reason === 'validation_failed'
-              ? 'Could not convert the plan to a valid program. You can report this for review.'
-              : 'Plan extraction failed.'),
+          validatorErrors: clientValidation.issues,
+          message: 'The program draft failed validation.',
         }
         setHardFailure(failure)
         return {
           ok: false,
           reason: 'validation_failed',
           message: failure.message,
-          attempts: result.attempts,
-          validatorErrors: result.validatorErrors,
+          validatorErrors: clientValidation.issues,
         }
       }
 
-      const clientValidation = validateProgramDocument(result.plan)
-      if (!clientValidation.ok) {
-        const failure = {
-          attempts: result.attempts,
-          validatorErrors: clientValidation.issues,
-          message: 'Server returned a plan that failed client validation.',
-        }
+      const recentUser = session.chatHistoryFull
+        .filter((turn) => turn.role === 'user')
+        .slice(-4)
+        .map((turn) => turn.content)
+      const lastUser = recentUser[recentUser.length - 1] ?? ''
+      const scope = checkOpsScope({
+        mode: session.mode,
+        userMessage: lastUser,
+        changes: [],
+        recentUserMessages: recentUser,
+      })
+      if (!scope.ok && session.mode === 'discuss') {
+        const validatorErrors: ProgramIssue[] = [
+          {
+            severity: 'error',
+            path: 'scope',
+            code: 'overreach',
+            message: scope.reason,
+          },
+        ]
+        const failure = { validatorErrors, message: scope.reason }
         setHardFailure(failure)
-        return {
-          ok: false,
-          reason: 'client_validation_failed',
-          message: failure.message,
-          attempts: result.attempts,
-          validatorErrors: clientValidation.issues,
-        }
-      }
-
-      if (isScopeJudgeConfigured()) {
-        const userTurns = session.chatHistoryFull
-          .filter((turn) => turn.role === 'user')
-          .slice(-8)
-        try {
-          const judgement = await judgePlanScope({
-            mode: session.mode,
-            stage: 'save',
-            runningSummary: session.runningSummary,
-            recentTurns: userTurns,
-            previousPlan: baselinePlaintextRef.current,
-            proposedPlan: session.plaintextDraft,
-          })
-          if (judgement.verdict === 'reject') {
-            const validatorErrors = scopeIssuesFromJudge(judgement)
-            const failure = {
-              attempts: result.attempts,
-              validatorErrors,
-              message: `The converted plan changes more than you asked for, so it was not saved. ${judgement.reason}`,
-            }
-            setHardFailure(failure)
-            return {
-              ok: false,
-              reason: 'scope_rejected',
-              message: failure.message,
-              attempts: result.attempts,
-              validatorErrors,
-            }
-          }
-        } catch (err) {
-          console.error('Save-time scope check failed; continuing with save:', err)
-        }
+        return { ok: false, reason: 'scope_rejected', message: scope.reason, validatorErrors }
       }
 
       const isCreate = session.mode === 'create'
@@ -535,6 +477,10 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         { source: 'ai-chat', note: `Saved from AI ${session.mode}` },
       )
 
+      updateSession({ hasProgramChanges: false, programDraft: versionedProgram })
+      baselineProgramRef.current = structuredClone(versionedProgram)
+      setCheckpoint(null)
+
       return { ok: true, plan: versionedProgram, programId }
     } catch (err) {
       if (err instanceof AuthRequiredError) {
@@ -543,11 +489,75 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       }
       const message = err instanceof Error ? err.message : 'Save failed'
       setError(message)
-      return { ok: false, reason: 'extract_error', message }
+      return { ok: false, reason: 'validation_failed', message }
     } finally {
       setIsSaving(false)
     }
-  }, [canSave, session.chatHistoryFull, session.mode, session.plaintextDraft, session.runningSummary, userId])
+  }, [canSave, session, updateSession, userId])
+
+  const undoChangeCard = useCallback(
+    (messageId: string, cardId: string) => {
+      if (!checkpoint) return
+
+      let nextCards: PlanChangeCard[] | undefined
+      setMessages((prev) =>
+        prev.map((message) => {
+          if (message.id !== messageId || !message.changeCards) return message
+          const cards = message.changeCards.map((card) =>
+            card.id === cardId ? { ...card, accepted: false } : card,
+          )
+          nextCards = cards
+          return { ...message, changeCards: cards }
+        }),
+      )
+
+      const acceptedOps =
+        nextCards?.filter((card) => card.accepted).map((card) => card.op) ?? []
+
+      const next =
+        acceptedOps.length > 0
+          ? applyPlanChangeOps(checkpoint.programBeforeTurn, acceptedOps)
+          : { ok: true as const, program: checkpoint.programBeforeTurn }
+      if (!next.ok) return
+
+      updateSession({
+        programDraft: next.program,
+        hasProgramChanges:
+          acceptedOps.length > 0 ||
+          JSON.stringify(next.program) !== JSON.stringify(baselineProgramRef.current),
+      })
+    },
+    [checkpoint, updateSession],
+  )
+
+  const acceptChangeCard = useCallback(
+    (messageId: string, cardId: string) => {
+      if (!checkpoint) return
+
+      let nextCards: PlanChangeCard[] | undefined
+      setMessages((prev) =>
+        prev.map((message) => {
+          if (message.id !== messageId || !message.changeCards) return message
+          const cards = message.changeCards.map((card) =>
+            card.id === cardId ? { ...card, accepted: true } : card,
+          )
+          nextCards = cards
+          return { ...message, changeCards: cards }
+        }),
+      )
+
+      const acceptedOps = nextCards?.filter((card) => card.accepted).map((card) => card.op) ?? []
+
+      const applied = applyPlanChangeOps(checkpoint.programBeforeTurn, acceptedOps)
+      if (!applied.ok) return
+
+      updateSession({
+        programDraft: applied.program,
+        hasProgramChanges: true,
+      })
+    },
+    [checkpoint, updateSession],
+  )
 
   const reportIssue = useCallback(async () => {
     if (!hardFailure || !isReportIssueConfigured()) return
@@ -556,9 +566,9 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     try {
       const result = await reportAiChatIssue({
         chatHistoryFull: session.chatHistoryFull,
-        plaintextDraft: session.plaintextDraft,
+        plaintextDraft: programToCoachContext(session.programDraft),
         runningSummary: session.runningSummary,
-        jsonAttempts: hardFailure.attempts ?? [],
+        jsonAttempts: [],
         validatorErrors: hardFailure.validatorErrors ?? [],
         schemaVersion: AI_CHAT_SCHEMA_VERSION,
       })
@@ -579,23 +589,23 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     abortRef.current?.abort()
   }, [])
 
-  const canRevert = Boolean(checkpoint) && !isStreaming && !isJudging && !isSaving
+  const canRevert = Boolean(checkpoint) && !isLoading && !isSaving
 
   const revertLastChanges = useCallback(() => {
-    if (!checkpoint || isStreaming || isJudging || isSaving) return
+    if (!checkpoint || isLoading || isSaving) return
     setSession(checkpoint.session)
     setMessages(checkpoint.messages)
     setCheckpoint(null)
     setError(null)
     setHardFailure(null)
     setReportSentId(null)
-  }, [checkpoint, isJudging, isSaving, isStreaming])
+  }, [checkpoint, isLoading, isSaving])
 
   return {
     session,
     messages,
-    isStreaming,
-    isJudging,
+    isStreaming: isLoading,
+    isJudging: false,
     isSaving,
     isReporting,
     error,
@@ -609,6 +619,8 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     reportIssue,
     cancelStream,
     revertLastChanges,
+    undoChangeCard,
+    acceptChangeCard,
     configured: isAiChatConfigured(),
   }
 }

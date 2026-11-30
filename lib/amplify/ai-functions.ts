@@ -1,11 +1,7 @@
 import outputs from '@/amplify_outputs.json'
 import { supabase } from '@/utils/supabase'
-import {
-  STREAM_ERROR_MARKER,
-  stripStreamFlushPad,
-  type AiChatMode,
-  type ChatTurn,
-} from '@/lib/ai-chat'
+import type { CoachReply } from '@/lib/ai-chat/coach-reply'
+import { type AiChatMode, type ChatTurn } from '@/lib/ai-chat'
 import type { ProgramDocument, ProgramIssue } from '@/lib/program-json'
 import type { BcaDocument } from '@/lib/bca/schema'
 import type { SanityIssue } from '@/lib/bca/sanity'
@@ -30,7 +26,7 @@ function readUrl(key: keyof AmplifyOutputsCustom): string {
 }
 
 export function isAiChatConfigured(): boolean {
-  return Boolean(readUrl('aiChatUrl') && readUrl('aiExtractJsonUrl'))
+  return Boolean(readUrl('aiChatUrl'))
 }
 
 export function isReportIssueConfigured(): boolean {
@@ -102,20 +98,17 @@ async function authorizedFetch(
   return response
 }
 
-export type StreamChatRequest = {
+export type CoachChatRequest = {
   mode: AiChatMode
   runningSummary: string
-  currentPlanContext: string | null
+  programContext: string | null
   recentTurns: ChatTurn[]
   newMessage: string
   signal?: AbortSignal
-  onDelta: (chunk: string) => void
 }
 
-/**
- * Streams plain-text assistant tokens from the ai-chat Function URL.
- */
-export async function streamAiChat(request: StreamChatRequest): Promise<string> {
+/** Single structured coach reply (v2 — no streaming). */
+export async function requestAiCoach(request: CoachChatRequest): Promise<CoachReply> {
   const url = readUrl('aiChatUrl')
   if (!url) {
     throw new Error(
@@ -128,77 +121,28 @@ export async function streamAiChat(request: StreamChatRequest): Promise<string> 
     {
       mode: request.mode,
       runningSummary: request.runningSummary,
-      currentPlanContext: request.currentPlanContext,
+      programContext: request.programContext,
       recentTurns: request.recentTurns,
       newMessage: request.newMessage,
     },
     { signal: request.signal },
   )
 
-  const contentType = response.headers.get('content-type') ?? ''
-
-  if (!response.ok) {
-    let payload: unknown = null
-    try {
-      payload = contentType.includes('application/json')
-        ? await response.json()
-        : await response.text()
-    } catch {
-      payload = null
-    }
-    const message =
-      payload && typeof payload === 'object' && 'error' in payload
-        ? String((payload as { error: unknown }).error)
-        : `AI chat failed (HTTP ${response.status})`
-    throw new AiHttpError(response.status, message, payload)
+  const payload = (await response.json().catch(() => ({}))) as {
+    ok?: boolean
+    error?: string
+    reply?: CoachReply
   }
 
-  if (!response.body) {
-    throw new AiHttpError(502, 'AI chat returned an empty body')
+  if (!response.ok || !payload.ok || !payload.reply) {
+    throw new AiHttpError(
+      response.status,
+      payload.error ?? `AI chat failed (HTTP ${response.status})`,
+      payload,
+    )
   }
 
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let full = ''
-
-  const consume = (raw: string) => {
-    const chunk = stripStreamFlushPad(raw)
-    if (!chunk) return
-    full += chunk
-
-    // Server signals mid-stream LLM failures with a sentinel (headers are
-    // already 200 text/plain by then). Drain the rest of the error message
-    // and surface it as a real error instead of assistant content.
-    if (full.includes(STREAM_ERROR_MARKER)) return
-
-    request.onDelta(chunk)
-  }
-
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    consume(decoder.decode(value, { stream: true }))
-
-    if (full.includes(STREAM_ERROR_MARKER)) {
-      while (true) {
-        const rest = await reader.read()
-        if (rest.done) break
-        full += stripStreamFlushPad(decoder.decode(rest.value, { stream: true }))
-      }
-      full += stripStreamFlushPad(decoder.decode())
-      const markerIndex = full.indexOf(STREAM_ERROR_MARKER)
-      const message = full.slice(markerIndex + STREAM_ERROR_MARKER.length).trim()
-      throw new AiHttpError(502, message || 'AI chat stream failed')
-    }
-  }
-
-  consume(decoder.decode())
-  if (full.includes(STREAM_ERROR_MARKER)) {
-    const markerIndex = full.indexOf(STREAM_ERROR_MARKER)
-    const message = full.slice(markerIndex + STREAM_ERROR_MARKER.length).trim()
-    throw new AiHttpError(502, message || 'AI chat stream failed')
-  }
-  return full
+  return payload.reply
 }
 
 export type ExtractJsonSuccess = {

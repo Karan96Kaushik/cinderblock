@@ -25,6 +25,22 @@ export type {
   ParsedAssistantPayload,
 } from './parse-sentinels'
 export { programToPlaintext } from './plaintext-plan'
-export { diffPlaintextPlans, formatPlanDiffForPrompt } from './plan-diff'
-export type { PlanDiffSummary } from './plan-diff'
-
+export {
+  diffPlaintextPlans,
+  formatPlanChangeOp,
+  formatPlanDiffForPrompt,
+  planChangeCardsFromOps,
+} from './plan-diff'
+export type { PlanChangeCard, PlanDiffSummary } from './plan-diff'
+export {
+  coachReplySchema,
+  COACH_SAY_MAX,
+  parseCoachReply,
+  type CoachReply,
+  type PlanChangeOp,
+} from './coach-reply'
+export { applyPlanChangeOps } from './apply-plan-ops'
+export type { ApplyOpsResult } from './apply-plan-ops'
+export { checkOpsScope } from './scope-ops'
+export type { ScopeOpsResult } from './scope-ops'
+export { programToCoachContext } from './program-context'
