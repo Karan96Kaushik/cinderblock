@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { ChevronDown, ChevronUp, Plus, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -7,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { readBodyMetrics, saveBodyMetrics } from '@/lib/sync/storage'
 import { TRAINING_LOG_EVENT } from '@/lib/sync/events'
 import { BcaUploadPanel } from '@/components/metrics/bca-upload'
+import { paths } from '@/lib/routes'
 
 export type MetricEntry = {
   date: string
@@ -67,6 +69,7 @@ interface MetricsTrackerProps {
 }
 
 export function MetricsTracker({ onBack }: MetricsTrackerProps) {
+  const navigate = useNavigate()
   const { token } = useAuth()
   const today = format(new Date(), 'yyyy-MM-dd')
   const [store, setStore] = useState<MetricsStore>([])
@@ -174,6 +177,14 @@ export function MetricsTracker({ onBack }: MetricsTrackerProps) {
           <p className="font-mono text-sm text-text-secondary leading-relaxed">
             Log weight and measurements weekly to track progress over time.
           </p>
+          <button
+            type="button"
+            onClick={() => navigate(paths.history())}
+            data-haptic="selection"
+            className="mt-3 w-full min-h-11 rounded-lg border border-border font-mono text-xs tracking-widest uppercase text-muted-foreground hover:text-neon-orange hover:border-neon-orange/40 transition-colors"
+          >
+            Workout and run history
+          </button>
         </div>
 
         <BcaUploadPanel />

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useId, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronRight,
   Dumbbell,
   Footprints,
   LayoutGrid,
   Menu,
+  History,
   Ruler,
   Settings,
   Sparkles,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { paths } from '@/lib/routes'
 import { AuthPanel } from '@/components/auth/auth-panel'
 
 interface CyberHeaderProps {
@@ -32,6 +34,7 @@ export function CyberHeader({
   const [open, setOpen] = useState(false)
   const drawerId = useId()
   const location = useLocation()
+  const navigate = useNavigate()
 
   const close = useCallback(() => setOpen(false), [])
 
@@ -244,8 +247,16 @@ export function CyberHeader({
                       />
                     )}
                     <DrawerLink
+                      label="History"
+                      description="Workouts and runs"
+                      icon={History}
+                      visible={open}
+                      delay={300}
+                      onClick={() => handleAction(() => navigate(paths.history()))}
+                    />
+                    <DrawerLink
                       label="Settings"
-                      description="Fonts, history, alerts"
+                      description="Account, sounds, backup"
                       icon={Settings}
                       visible={open}
                       delay={330}

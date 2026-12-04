@@ -9,6 +9,7 @@ import { mergeBodyMetrics, mergeGymLogs } from '@/lib/sync/merge'
 import { readBodyMetrics, readGymLog, writeBodyMetrics, writeGymLog } from '@/lib/sync/storage'
 import { TRAINING_LOG_EVENT, notifyTrainingLogChanged } from '@/lib/sync/events'
 import { localDataBelongsToAccount } from './account-scope'
+import { reportSyncFailure, reportSyncSuccess } from '@/lib/sync-status'
 import { supabase } from '@/utils/supabase'
 
 export { TRAINING_LOG_EVENT, notifyTrainingLogChanged }
@@ -226,8 +227,11 @@ export function scheduleTrainingLogBackup(userId: string) {
 
   if (backupTimer) clearTimeout(backupTimer)
   backupTimer = setTimeout(() => {
-    upsertRemoteTrainingLog(userId).catch((err) => {
-      console.error('Training log backup failed:', err)
-    })
+    upsertRemoteTrainingLog(userId)
+      .then(() => reportSyncSuccess())
+      .catch((err) => {
+        console.error('Training log backup failed:', err)
+        reportSyncFailure(err)
+      })
   }, 1000)
 }

@@ -427,6 +427,7 @@ export function GymTracker({ onBack }: GymTrackerProps) {
             onStartWorkout={handleStartWorkout}
             onStartToday={handleStartToday}
             onExploreWorkout={() => navigate(paths.gym({ view: 'explore' }))}
+            onOpenHistory={() => navigate(paths.history())}
           />
         )}
 

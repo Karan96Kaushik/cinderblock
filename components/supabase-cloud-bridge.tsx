@@ -13,6 +13,7 @@ import {
 import { SETTINGS_EVENT } from '@/lib/sync/events'
 import type { RunningPlan } from '@/lib/running'
 import type { AppSettings } from '@/lib/settings'
+import { reportSyncFailure, reportSyncSuccess } from '@/lib/sync-status'
 
 /**
  * Keeps local settings, active plan (foundation program + running), and training
@@ -94,9 +95,12 @@ export function SupabaseCloudBridge() {
       if (!plan) return
       if (planTimer.current) clearTimeout(planTimer.current)
       planTimer.current = setTimeout(() => {
-        pushCloudActivePlan(user.id, plan).catch((err) => {
-          console.error('Supabase plan push failed:', err)
-        })
+        pushCloudActivePlan(user.id, plan)
+          .then(() => reportSyncSuccess())
+          .catch((err) => {
+            console.error('Supabase plan push failed:', err)
+            reportSyncFailure(err)
+          })
       }, 600)
     }
 

@@ -1,4 +1,5 @@
 import type { AppSettings } from '@/lib/settings'
+import { reportSyncFailure, reportSyncSuccess } from '@/lib/sync-status'
 import { localDataBelongsToAccount } from './account-scope'
 import { supabase } from '@/utils/supabase'
 
@@ -47,8 +48,11 @@ export function scheduleSettingsBackup(userId: string, settings: AppSettings) {
     const next = pendingSettings
     pendingSettings = null
     if (!next) return
-    upsertRemoteSettings(userId, next).catch((err) => {
-      console.error('Settings backup failed:', err)
-    })
+    upsertRemoteSettings(userId, next)
+      .then(() => reportSyncSuccess())
+      .catch((err) => {
+        console.error('Settings backup failed:', err)
+        reportSyncFailure(err)
+      })
   }, 600)
 }

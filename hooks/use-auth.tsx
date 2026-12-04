@@ -15,6 +15,14 @@ import { supabase, isSupabaseConfigured } from '@/utils/supabase'
 import { clearBoundAccountId } from '@/lib/supabase/account-scope'
 import { pullAndMergeCloudConfig } from '@/lib/supabase/cloud-sync'
 import { paths } from '@/lib/routes'
+import {
+  clearStoredLastSyncedAt,
+  readStoredLastSyncedAt,
+  reportSyncFailure,
+  reportSyncSuccess,
+  SYNC_STATUS_EVENT,
+  type SyncStatusDetail,
+} from '@/lib/sync-status'
 
 export type AuthBackend = 'supabase' | 'api' | null
 
@@ -40,6 +48,8 @@ type AuthContextValue = {
   isPasswordRecovery: boolean
   isLoading: boolean
   isSyncing: boolean
+  /** Epoch ms of the last successful cloud sync, if this device has one. */
+  lastSyncedAt: number | null
   error: string | null
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string) => Promise<void>
@@ -94,6 +104,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(() => readStoredLastSyncedAt())
+
+  useEffect(() => {
+    const onStatus = (event: Event) => {
+      const detail = (event as CustomEvent<SyncStatusDetail>).detail
+      if (!detail) return
+      if (detail.ok) {
+        setLastSyncedAt(detail.at)
+        setError(null)
+      } else {
+        setError(detail.message)
+      }
+    }
+    window.addEventListener(SYNC_STATUS_EVENT, onStatus)
+    return () => window.removeEventListener(SYNC_STATUS_EVENT, onStatus)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -111,8 +137,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsSyncing(true)
           try {
             await pullAndMergeCloudConfig(data.session.user.id)
+            if (!cancelled) reportSyncSuccess()
           } catch (err) {
             console.error('Initial Supabase sync failed:', err)
+            if (!cancelled) reportSyncFailure(err)
           } finally {
             if (!cancelled) setIsSyncing(false)
           }
@@ -145,9 +173,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (stored.token) setAuthBackend('api')
 
         if (stored.token && isSyncAvailable()) {
-          pullAndMerge(stored.token).catch((err) => {
-            console.error('Initial sync failed:', err)
-          })
+          pullAndMerge(stored.token)
+            .then(() => {
+              if (!cancelled) reportSyncSuccess()
+            })
+            .catch((err) => {
+              console.error('Initial sync failed:', err)
+              if (!cancelled) reportSyncFailure(err)
+            })
         }
       }
 
@@ -171,9 +204,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await pullAndMergeCloudConfig(user.id)
       } else if (authBackend === 'api' && token && isSyncAvailable()) {
         await pullAndMerge(token)
+      } else {
+        return
       }
+      reportSyncSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sync failed')
+      console.error('Sync failed:', err)
+      reportSyncFailure(err)
       throw err
     } finally {
       setIsSyncing(false)
@@ -199,10 +236,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true)
       try {
         await pullAndMergeCloudConfig(nextUser.id)
+        reportSyncSuccess()
       } catch (err) {
         // Auth succeeded — surface sync failure without failing the login
         console.error('Cloud sync after login failed:', err)
-        setError(err instanceof Error ? err.message : 'Cloud sync failed')
+        reportSyncFailure(err)
       } finally {
         setIsSyncing(false)
       }
@@ -218,9 +256,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true)
       try {
         await pullAndMerge(result.token)
+        reportSyncSuccess()
       } catch (err) {
         console.error('Cloud sync after login failed:', err)
-        setError(err instanceof Error ? err.message : 'Cloud sync failed')
+        reportSyncFailure(err)
       } finally {
         setIsSyncing(false)
       }
@@ -256,9 +295,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true)
       try {
         await pullAndMergeCloudConfig(nextUser.id)
+        reportSyncSuccess()
       } catch (err) {
         console.error('Cloud sync after register failed:', err)
-        setError(err instanceof Error ? err.message : 'Cloud sync failed')
+        reportSyncFailure(err)
       } finally {
         setIsSyncing(false)
       }
@@ -274,9 +314,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true)
       try {
         await pullAndMerge(result.token)
+        reportSyncSuccess()
       } catch (err) {
         console.error('Cloud sync after register failed:', err)
-        setError(err instanceof Error ? err.message : 'Cloud sync failed')
+        reportSyncFailure(err)
       } finally {
         setIsSyncing(false)
       }
@@ -320,9 +361,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsSyncing(true)
       try {
         await pullAndMergeCloudConfig(nextUser.id)
+        reportSyncSuccess()
       } catch (err) {
         console.error('Cloud sync after password update failed:', err)
-        setError(err instanceof Error ? err.message : 'Cloud sync failed')
+        reportSyncFailure(err)
       } finally {
         setIsSyncing(false)
       }
@@ -335,6 +377,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearApiAuth()
     clearBoundAccountId()
+    clearStoredLastSyncedAt()
+    setLastSyncedAt(null)
     setUser(null)
     setToken(null)
     setAuthBackend(null)
@@ -354,6 +398,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isPasswordRecovery,
       isLoading,
       isSyncing,
+      lastSyncedAt,
       error,
       login,
       register,
@@ -370,6 +415,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isPasswordRecovery,
       isLoading,
       isSyncing,
+      lastSyncedAt,
       error,
       login,
       register,

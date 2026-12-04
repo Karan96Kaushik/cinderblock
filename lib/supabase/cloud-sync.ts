@@ -135,6 +135,7 @@ export async function pullAndMergeCloudConfig(userId: string): Promise<CloudConf
     await pullAndMergeTrainingLog(userId)
   } catch (err) {
     console.error('Training log sync failed:', err)
+    throw err
   }
 
   return { settings, plan }
