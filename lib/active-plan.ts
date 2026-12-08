@@ -5,11 +5,15 @@ import {
 } from '@/lib/running'
 import type { ProgramDocument } from '@/lib/program-json'
 import { validateProgramDocument } from '@/lib/program-json'
+import { readScopedItem, writeScopedItem } from '@/lib/local-user-scope'
+import {
+  ACTIVE_PROGRAM_ID_STORAGE_KEY,
+  ACTIVE_PROGRAM_STORAGE_KEY,
+} from '@/lib/scoped-local-keys'
 
 export const DEFAULT_PROGRAM_ID = 'foundation-7-june'
 
-export const ACTIVE_PROGRAM_STORAGE_KEY = 'cinderblock_active_program'
-export const ACTIVE_PROGRAM_ID_STORAGE_KEY = 'cinderblock_active_program_id'
+export { ACTIVE_PROGRAM_ID_STORAGE_KEY, ACTIVE_PROGRAM_STORAGE_KEY }
 
 /** Cloud + local shape for the user's active training plan. */
 export type ActivePlanPayload = {
@@ -85,12 +89,12 @@ export function normalizeActivePlanPayload(
 function readStoredProgram(): { programId: string; program: ProgramDocument } | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = localStorage.getItem(ACTIVE_PROGRAM_STORAGE_KEY)
+    const raw = readScopedItem(ACTIVE_PROGRAM_STORAGE_KEY)
     if (!raw) return null
     const validated = validateProgramDocument(JSON.parse(raw))
     if (!validated.ok) return null
     const programId =
-      localStorage.getItem(ACTIVE_PROGRAM_ID_STORAGE_KEY)?.trim() || DEFAULT_PROGRAM_ID
+      readScopedItem(ACTIVE_PROGRAM_ID_STORAGE_KEY)?.trim() || DEFAULT_PROGRAM_ID
     return { programId, program: cloneProgram(validated.data) }
   } catch {
     return null
@@ -107,6 +111,14 @@ function ensureCache() {
   }
   cachedProgram = getDefaultFoundationProgram()
   cachedProgramId = DEFAULT_PROGRAM_ID
+}
+
+/** Drop the in-memory program so the next read follows the active account scope. */
+export function invalidateActiveProgramCache(): void {
+  cachedProgram = null
+  cachedProgramId = null
+  ensureCache()
+  emitActiveProgramChanged()
 }
 
 export function getActiveProgramId(): string {
@@ -150,8 +162,8 @@ export function writeActiveProgram(
   cachedProgram = cloneProgram(validated.data)
 
   if (typeof window !== 'undefined') {
-    localStorage.setItem(ACTIVE_PROGRAM_ID_STORAGE_KEY, cachedProgramId)
-    localStorage.setItem(ACTIVE_PROGRAM_STORAGE_KEY, JSON.stringify(cachedProgram))
+    writeScopedItem(ACTIVE_PROGRAM_ID_STORAGE_KEY, cachedProgramId)
+    writeScopedItem(ACTIVE_PROGRAM_STORAGE_KEY, JSON.stringify(cachedProgram))
   }
 
   if (!opts?.silent) emitActiveProgramChanged()

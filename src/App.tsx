@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import { SettingsProvider } from '@/hooks/use-settings'
@@ -18,19 +18,47 @@ import { AiChatPage } from '@/components/gym/ai-chat/ai-chat-page'
 import { LoginScreen, hasSkippedLogin } from '@/components/auth/login-screen'
 import { paths, type AiChatModeParam } from '@/lib/routes'
 import { OnboardingPage } from '@/components/onboarding/onboarding-page'
+import { shouldRedirectToOnboarding } from '@/lib/onboarding/gate'
+import {
+  getOnboardingServerSignal,
+  resolveOnboardingServerSignal,
+  subscribeOnboardingServerSignal,
+} from '@/lib/onboarding/server-status'
 import { isOnboardingComplete } from '@/lib/onboarding/storage'
 
 
 function OnboardingRedirect() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { user, isAuthenticated, isLoading } = useAuth()
+  const userId = user?.id ?? null
+  const server = useSyncExternalStore(
+    subscribeOnboardingServerSignal,
+    () => (userId ? getOnboardingServerSignal(userId) : 'pending'),
+    () => 'pending' as const,
+  )
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (isOnboardingComplete()) return
-    if (location.pathname === paths.onboarding() || location.pathname === paths.login()) return
+    if (isLoading || !userId) return
+    if (getOnboardingServerSignal(userId) !== 'pending') return
+    void resolveOnboardingServerSignal(userId)
+  }, [isLoading, userId])
+
+  useEffect(() => {
+    if (isLoading) return
+    const localComplete = isOnboardingComplete(userId)
+    if (
+      !shouldRedirectToOnboarding({
+        isAuthenticated,
+        pathname: location.pathname,
+        localComplete,
+        server,
+      })
+    ) {
+      return
+    }
     navigate(paths.onboarding(), { replace: true })
-  }, [location.pathname, navigate])
+  }, [isAuthenticated, isLoading, location.pathname, navigate, server, userId])
 
   return null
 }
@@ -76,7 +104,7 @@ function AppRoutes() {
       <Routes>
         <Route
           path="/onboarding"
-          element={<OnboardingPage onDone={() => navigate(paths.home())} onBack={() => navigate(paths.home())} />}
+          element={<OnboardingPage onDone={() => navigate(paths.home())} />}
         />
         <Route path="/login" element={<LoginScreen />} />
         <Route

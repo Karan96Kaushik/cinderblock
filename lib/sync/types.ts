@@ -1,6 +1,8 @@
+import { BODY_METRICS_STORAGE_KEY, GYM_LOG_STORAGE_KEY } from '@/lib/scoped-local-keys'
+
 export const STORAGE_KEYS = {
-  gymLog: 'cinderblock_gym_log',
-  bodyMetrics: 'cinderblock_body_metrics',
+  gymLog: GYM_LOG_STORAGE_KEY,
+  bodyMetrics: BODY_METRICS_STORAGE_KEY,
   authToken: 'cinderblock_auth_token',
   authUser: 'cinderblock_auth_user',
 } as const

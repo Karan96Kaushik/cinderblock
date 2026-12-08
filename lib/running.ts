@@ -1,5 +1,11 @@
 import { endOfWeek, parseISO, startOfWeek } from 'date-fns'
 import { notifyTrainingLogChanged } from '@/lib/sync/events'
+import { readScopedItem, removeScopedItem, writeScopedItem } from '@/lib/local-user-scope'
+import {
+  ACTIVE_RUN_STORAGE_KEY,
+  DEFAULT_RUNNING_PLAN_STORAGE_KEY,
+  RUN_LOG_STORAGE_KEY,
+} from '@/lib/scoped-local-keys'
 
 export type RunningPhase = 'warmup' | 'run' | 'cooldown'
 
@@ -78,9 +84,11 @@ export function formatTimer(totalSeconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-export const RUN_LOG_STORAGE_KEY = 'cinderblock_run_log'
-export const ACTIVE_RUN_STORAGE_KEY = 'cinderblock_active_run'
-export const DEFAULT_RUNNING_PLAN_STORAGE_KEY = 'cinderblock_default_running_plan'
+export {
+  ACTIVE_RUN_STORAGE_KEY,
+  DEFAULT_RUNNING_PLAN_STORAGE_KEY,
+  RUN_LOG_STORAGE_KEY,
+}
 
 function isValidRunningPlan(plan: unknown): plan is RunningPlan {
   if (!plan || typeof plan !== 'object') return false
@@ -92,7 +100,7 @@ function isValidRunningPlan(plan: unknown): plan is RunningPlan {
 
 export function readDefaultRunningPlan(): RunningPlan {
   try {
-    const raw = localStorage.getItem(DEFAULT_RUNNING_PLAN_STORAGE_KEY)
+    const raw = readScopedItem(DEFAULT_RUNNING_PLAN_STORAGE_KEY)
     if (!raw) return DEFAULT_RUNNING_PLAN
     const parsed = JSON.parse(raw) as unknown
     if (isValidRunningPlan(parsed)) return parsed
@@ -104,7 +112,7 @@ export function readDefaultRunningPlan(): RunningPlan {
 
 export function writeDefaultRunningPlan(plan: RunningPlan): void {
   if (!isValidRunningPlan(plan)) return
-  localStorage.setItem(DEFAULT_RUNNING_PLAN_STORAGE_KEY, JSON.stringify(plan))
+  writeScopedItem(DEFAULT_RUNNING_PLAN_STORAGE_KEY, JSON.stringify(plan))
 }
 
 /** In-progress run persisted for crash / refresh recovery */
@@ -135,7 +143,7 @@ export type RestoredRunState = {
 
 export function readActiveRunSession(): ActiveRunSession | null {
   try {
-    const raw = localStorage.getItem(ACTIVE_RUN_STORAGE_KEY)
+    const raw = readScopedItem(ACTIVE_RUN_STORAGE_KEY)
     if (!raw) return null
     return JSON.parse(raw) as ActiveRunSession
   } catch {
@@ -144,14 +152,11 @@ export function readActiveRunSession(): ActiveRunSession | null {
 }
 
 export function writeActiveRunSession(session: ActiveRunSession): void {
-  localStorage.setItem(
-    ACTIVE_RUN_STORAGE_KEY,
-    JSON.stringify({ ...session, updatedAt: Date.now() }),
-  )
+  writeScopedItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify({ ...session, updatedAt: Date.now() }))
 }
 
 export function clearActiveRunSession(): void {
-  localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY)
+  removeScopedItem(ACTIVE_RUN_STORAGE_KEY)
 }
 
 export function restoreActiveRunSession(session: ActiveRunSession): RestoredRunState {
@@ -221,7 +226,7 @@ export function hasResumableRunSession(): boolean {
 
 export function readRunLog(): RunSessionLog[] {
   try {
-    const raw = localStorage.getItem(RUN_LOG_STORAGE_KEY)
+    const raw = readScopedItem(RUN_LOG_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as RunSessionLog[]
     return [...parsed].sort((a, b) => b.completedAt - a.completedAt)
@@ -231,7 +236,7 @@ export function readRunLog(): RunSessionLog[] {
 }
 
 export function writeRunLog(runs: RunSessionLog[], opts?: { silent?: boolean }): void {
-  localStorage.setItem(RUN_LOG_STORAGE_KEY, JSON.stringify(runs))
+  writeScopedItem(RUN_LOG_STORAGE_KEY, JSON.stringify(runs))
   if (!opts?.silent) notifyTrainingLogChanged()
 }
 

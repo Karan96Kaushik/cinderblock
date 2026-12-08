@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { writeActiveProgram } from '@/lib/active-plan'
+import { useAuth } from '@/hooks/use-auth'
 import {
   defaultAnswers,
   finalizeOnboardingPlan,
@@ -28,6 +29,7 @@ type OnboardingPageProps = {
 type Phase = 'bca' | 'questions' | 'review'
 
 export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
+  const { user } = useAuth()
   const [phase, setPhase] = useState<Phase>('bca')
   const [stepIndex, setStepIndex] = useState(0)
   const [answers, setAnswers] = useState<OnboardingAnswers>(() => defaultAnswers())
@@ -100,11 +102,13 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
       const merged = mergeBcaIntoAnswers(answers, bcaHints ?? undefined)
       const result = await finalizeOnboardingPlan(merged, bcaHints ?? undefined)
       writeActiveProgram(result.programId, result.program)
-      markOnboardingComplete({
-        completedAt: new Date().toISOString(),
-        daysPerWeek: merged.daysPerWeek,
-        programId: result.programId,
-      })
+      if (user?.id) {
+        markOnboardingComplete(user.id, {
+          completedAt: new Date().toISOString(),
+          daysPerWeek: merged.daysPerWeek,
+          programId: result.programId,
+        })
+      }
       Haptic.success()
       onDone()
     } finally {

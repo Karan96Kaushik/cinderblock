@@ -12,9 +12,12 @@ import { isSyncAvailable, loginUser, registerUser } from '@/lib/sync/api-client'
 import { pullAndMerge } from '@/lib/sync/storage'
 import { STORAGE_KEYS, type AuthUser } from '@/lib/sync/types'
 import { supabase, isSupabaseConfigured } from '@/utils/supabase'
-import { clearBoundAccountId } from '@/lib/supabase/account-scope'
 import { pullAndMergeCloudConfig } from '@/lib/supabase/cloud-sync'
 import { paths } from '@/lib/routes'
+import { activateLocalDataScope, type LocalScopeReason } from '@/lib/local-user-scope'
+import { invalidateActiveProgramCache } from '@/lib/active-plan'
+import { notifyTrainingLogChanged } from '@/lib/sync/events'
+import { resolveOnboardingServerSignal } from '@/lib/onboarding/server-status'
 import {
   clearStoredLastSyncedAt,
   readStoredLastSyncedAt,
@@ -90,6 +93,18 @@ function userFromSession(session: Session): AuthUser {
   }
 }
 
+function switchLocalUser(userId: string | null, reason: LocalScopeReason) {
+  const changed = activateLocalDataScope(userId, reason)
+  if (!changed) return
+  invalidateActiveProgramCache()
+  notifyTrainingLogChanged()
+}
+
+async function prepareAccountScope(userId: string, reason: LocalScopeReason) {
+  switchLocalUser(userId, reason)
+  await resolveOnboardingServerSignal(userId)
+}
+
 function preferredBackend(): AuthBackend {
   if (isSupabaseConfigured()) return 'supabase'
   if (isSyncAvailable()) return 'api'
@@ -131,6 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return
 
         if (data.session) {
+          await prepareAccountScope(data.session.user.id, 'session')
+          if (cancelled) return
           setUser(userFromSession(data.session))
           setToken(data.session.access_token)
           setAuthBackend('supabase')
@@ -144,28 +161,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } finally {
             if (!cancelled) setIsSyncing(false)
           }
+        } else {
+          switchLocalUser(null, 'session')
         }
 
+        let firstAuthEvent = true
         const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
           if (cancelled) return
+
+          const isFirst = firstAuthEvent
+          firstAuthEvent = false
 
           if (event === 'PASSWORD_RECOVERY') {
             setIsPasswordRecovery(true)
           }
 
-          if (session) {
-            setUser(userFromSession(session))
-            setToken(session.access_token)
-            setAuthBackend('supabase')
-          } else if (preferredBackend() === 'supabase') {
-            setUser(null)
-            setToken(null)
-            setAuthBackend(null)
-            setIsPasswordRecovery(false)
+          if (!session) {
+            if (event === 'SIGNED_OUT') switchLocalUser(null, 'session')
+            if (preferredBackend() === 'supabase') {
+              setUser(null)
+              setToken(null)
+              setAuthBackend(null)
+              setIsPasswordRecovery(false)
+            }
+            return
           }
+
+          // The first event is the restored session. Later SIGNED_IN is an account switch
+          // and must not inherit the previous account's local plan or onboarding flag.
+          if (event === 'SIGNED_IN' || isFirst) {
+            const reason: LocalScopeReason = isFirst ? 'session' : 'sign-in'
+            void (async () => {
+              await prepareAccountScope(session.user.id, reason)
+              if (cancelled) return
+              setUser(userFromSession(session))
+              setToken(session.access_token)
+              setAuthBackend('supabase')
+            })()
+            return
+          }
+
+          setUser(userFromSession(session))
+          setToken(session.access_token)
+          setAuthBackend('supabase')
         })
         unsubscribe = () => listener.subscription.unsubscribe()
       } else {
+        switchLocalUser(null, 'session')
         const stored = readStoredApiAuth()
         if (cancelled) return
         setUser(stored.user)
@@ -230,6 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!data.session) throw new Error('Sign in failed')
 
       const nextUser = userFromSession(data.session)
+      await prepareAccountScope(nextUser.id, 'sign-in')
       setUser(nextUser)
       setToken(data.session.access_token)
       setAuthBackend('supabase')
@@ -289,6 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const nextUser = userFromSession(data.session)
+      await prepareAccountScope(nextUser.id, 'sign-in')
       setUser(nextUser)
       setToken(data.session.access_token)
       setAuthBackend('supabase')
@@ -355,6 +399,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: sessionData } = await supabase.auth.getSession()
     if (sessionData.session) {
       const nextUser = userFromSession(sessionData.session)
+      await prepareAccountScope(nextUser.id, 'session')
       setUser(nextUser)
       setToken(sessionData.session.access_token)
       setAuthBackend('supabase')
@@ -376,7 +421,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut()
     }
     clearApiAuth()
-    clearBoundAccountId()
+    switchLocalUser(null, 'session')
     clearStoredLastSyncedAt()
     setLastSyncedAt(null)
     setUser(null)
