@@ -7,19 +7,9 @@ import { verifySupabaseAuth } from '../_shared/verifySupabaseAuth'
 import { parseBcaFromMediaBase64 } from '../../../lib/bca/parse-request'
 import { vertexConfigError } from '../../../lib/vertex/client'
 import { BCA_STORAGE_BUCKET } from '../../../lib/bca/file-hash'
+import { resolveBcaParseInput, type BcaParseRequestBody } from '../../../lib/bca/parse-input'
 
 const log = createLogger('ai-parse-bca')
-
-type ParseRequest = {
-  storagePath?: string
-  mimeType?: string
-  fileSha256?: string
-}
-
-function isUserOwnedPath(userId: string, storagePath: string): boolean {
-  const normalized = storagePath.replace(/^\/+/, '')
-  return normalized.startsWith(`${userId}/bca/`)
-}
 
 async function downloadAsBase64(
   supabase: SupabaseClient,
@@ -61,27 +51,31 @@ export const handler = async (
       })
     }
 
-    const body = parseJsonBody<ParseRequest>(event)
-    const storagePath = body?.storagePath?.trim() ?? ''
-    const mimeType = body?.mimeType?.trim() ?? ''
-
-    if (!storagePath) return json(400, { ok: false, error: 'storagePath is required' })
-    if (!isUserOwnedPath(user.id, storagePath)) {
-      return json(403, { ok: false, error: 'Invalid storage path' })
-    }
+    const body = parseJsonBody<BcaParseRequestBody>(event)
+    const resolved = resolveBcaParseInput(user.id, body)
+    if (!resolved.ok) return json(resolved.status, { ok: false, error: resolved.error })
 
     const vertexError = vertexConfigError()
     if (vertexError) return json(500, { ok: false, error: vertexError })
 
     let media: { base64: string; mimeType: string }
-    try {
-      media = await downloadAsBase64(supabase, storagePath)
-    } catch (err) {
-      log.errorWithCause('storage.download_failed', err, { ...base, userId: user.id, storagePath })
-      return json(502, { ok: false, error: err instanceof Error ? err.message : 'Download failed' })
+    if (resolved.source === 'base64') {
+      media = { base64: resolved.base64, mimeType: resolved.mimeType }
+    } else {
+      try {
+        media = await downloadAsBase64(supabase, resolved.storagePath)
+      } catch (err) {
+        log.errorWithCause('storage.download_failed', err, {
+          ...base,
+          userId: user.id,
+          storagePath: resolved.storagePath,
+        })
+        return json(502, { ok: false, error: err instanceof Error ? err.message : 'Download failed' })
+      }
     }
 
-    const effectiveMime = mimeType || media.mimeType
+    const effectiveMime = resolved.mimeType || media.mimeType
+    const storagePath = resolved.storagePath
 
     let validated
     try {

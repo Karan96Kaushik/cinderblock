@@ -2,7 +2,7 @@ import { supabase } from '@/utils/supabase'
 import type { BcaDocument } from '@/lib/bca/schema'
 import { promoteBcaHotFields } from '@/lib/bca/promote'
 import { buildPrintoutHistoryRows, type ExistingScanForDedupe } from '@/lib/bca/history'
-import { BCA_STORAGE_BUCKET, bcaStoragePath, sha256Hex } from '@/lib/bca/file-hash'
+import { BCA_STORAGE_BUCKET, bcaStoragePath, blobToBase64, sha256Hex } from '@/lib/bca/file-hash'
 import type { PreparedBcaFile } from '@/lib/bca/image-prep'
 import { parseBcaUpload, type ParseBcaResponse } from '@/lib/amplify/ai-functions'
 import { readBodyMetrics, saveBodyMetrics } from '@/lib/sync/storage'
@@ -103,7 +103,7 @@ function syncBodyMetricsFromBca(doc: BcaDocument) {
 
 export async function ingestBcaUpload(args: {
   userId: string
-  storagePath: string
+  storagePath: string | null
   fileSha256: string
   parseResult: ParseBcaResponse
   reviewedDocument?: BcaDocument
@@ -187,17 +187,34 @@ export async function ingestBcaUpload(args: {
 
 export async function runBcaUploadPipeline(prepared: PreparedBcaFile, userId: string) {
   const fileSha256 = await sha256Hex(prepared.blob)
-  const dup = await findScanBySha256(userId, fileSha256)
-  if (dup) throw new DuplicateBcaUploadError(dup.id)
+  let storageWarning: string | null = null
 
-  const storagePath = await uploadBcaBlob(userId, prepared, fileSha256)
+  try {
+    const dup = await findScanBySha256(userId, fileSha256)
+    if (dup) throw new DuplicateBcaUploadError(dup.id)
+  } catch (err) {
+    if (err instanceof DuplicateBcaUploadError) throw err
+    const message = err instanceof Error ? err.message : 'Could not read body scans'
+    storageWarning = message
+  }
+
+  let storagePath: string | null = null
+  try {
+    storagePath = await uploadBcaBlob(userId, prepared, fileSha256)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Could not upload body scan'
+    storageWarning = storageWarning ? `${storageWarning}; ${message}` : message
+  }
+
+  const fileBase64 = await blobToBase64(prepared.blob)
   const parseResult = await parseBcaUpload({
     storagePath,
     mimeType: prepared.mimeType,
     fileSha256,
+    fileBase64,
   })
 
-  return { parseResult, fileSha256, storagePath }
+  return { parseResult, fileSha256, storagePath, storageWarning }
 }
 
 export async function updateBodyScanDocument(

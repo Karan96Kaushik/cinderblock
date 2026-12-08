@@ -38,7 +38,9 @@ export type BcaHints = {
   age?: number
   sex?: Sex
   heightCm?: number
+  weightKg?: number
   pbfPct?: number
+  bmi?: number
   visceralFatLevel?: number
   smmKg?: number
   smi?: number

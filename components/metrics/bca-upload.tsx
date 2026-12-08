@@ -27,7 +27,7 @@ type PipelineState =
       document: BcaDocument
       parseResult: ParseBcaResponse
       fileSha256: string
-      storagePath: string
+      storagePath: string | null
       lowConfidenceFields: string[]
       sanityIssues: SanityIssue[]
     }
@@ -71,7 +71,10 @@ export function BcaUploadPanel() {
     try {
       const prepared = await prepareBcaUpload(file)
       setPipeline({ step: 'uploading' })
-      const { parseResult, fileSha256, storagePath } = await runBcaUploadPipeline(prepared, user.id)
+      const { parseResult, fileSha256, storagePath, storageWarning } = await runBcaUploadPipeline(
+        prepared,
+        user.id,
+      )
 
       setPipeline({ step: 'parsing' })
       if (!parseResult.ok || !('document' in parseResult) || !parseResult.document) {
@@ -79,9 +82,10 @@ export function BcaUploadPanel() {
           'error' in parseResult && parseResult.error
             ? parseResult.error
             : 'Could not parse this report'
-        throw new Error(message)
+        throw new Error(storageWarning ? `${message} — ${storageWarning}` : message)
       }
 
+      if (storageWarning) setError(storageWarning)
       setPipeline({
         step: 'review',
         document: parseResult.document,

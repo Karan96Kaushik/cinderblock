@@ -35,9 +35,13 @@ export const bcaParseJsonSchema: Record<string, unknown> = {
         proteinKg: ranged(),
         mineralKg: ranged(),
         bodyFatMassKg: ranged(),
-        weightKg: ranged(),
+        weightKg: ranged(
+          'Measured body weight in kilograms. InBody 270S label: Weight. Use the measured value, not the normal range.',
+        ),
         fatFreeMassKg: ranged(),
-        skeletalMuscleMassKg: ranged(),
+        skeletalMuscleMassKg: ranged(
+          'Skeletal muscle mass in kilograms. InBody 270S labels: Skeletal Muscle Mass or SMM. Use the measured value, not the normal range.',
+        ),
       },
       required: [
         'totalBodyWaterL',
@@ -53,8 +57,15 @@ export const bcaParseJsonSchema: Record<string, unknown> = {
       type: 'object',
       additionalProperties: false,
       properties: {
-        bmi: { type: ['number', 'null'] },
-        pbfPct: { type: ['number', 'null'] },
+        bmi: {
+          type: ['number', 'null'],
+          description: 'Body mass index. InBody 270S label: BMI. Null when the label is missing or unreadable.',
+        },
+        pbfPct: {
+          type: ['number', 'null'],
+          description:
+            'Percent body fat. InBody 270S labels: Percent Body Fat or PBF. Null when the label is missing or unreadable.',
+        },
         visceralFatLevel: { type: ['number', 'null'] },
         waistHipRatio: ranged(),
       },
@@ -125,8 +136,9 @@ export const bcaParseJsonSchema: Record<string, unknown> = {
   required: ['device', 'scannedAt', 'composition', 'obesity', 'segmental', 'extraction'],
 }
 
-function ranged(): Record<string, unknown> {
+function ranged(description?: string): Record<string, unknown> {
   return {
+    ...(description ? { description } : {}),
     type: 'object',
     additionalProperties: false,
     properties: {
@@ -139,9 +151,15 @@ function ranged(): Record<string, unknown> {
 }
 
 export const BCA_PARSE_CONTEXT = `You extract structured body-composition data from BCA device printouts (InBody 270S, Tanita, etc.).
-- Read digits carefully; use null for missing fields.
+- Read digits carefully; use null for missing fields. Never invent, estimate, or copy a number from a different label.
 - scannedAt must be ISO-8601 with timezone when a date/time is visible on the printout.
-- For ranged values, min/max are reference range endpoints when shown; otherwise null.
+- For ranged values, min/max are reference range endpoints when shown; otherwise null. value is the measured number only.
+- InBody 270S label variants (measured value, not the reference range):
+  - "Weight" → composition.weightKg.value in kilograms
+  - "Skeletal Muscle Mass" or "SMM" → composition.skeletalMuscleMassKg.value in kilograms
+  - "Percent Body Fat" or "PBF" → obesity.pbfPct as a percent
+  - "BMI" → obesity.bmi
+- If Weight, Skeletal Muscle Mass/SMM, Percent Body Fat/PBF, or BMI is missing or unreadable, set that field to null.
 - segmental: include RA, LA, TR, RL, LL when data exists.
 - history: extract prior scan rows printed on the report (date as YYYY-MM-DD).
 - extraction.confidence is 0–1; list dot-path field names you are unsure about in lowConfidenceFields.

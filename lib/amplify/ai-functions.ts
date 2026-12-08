@@ -254,7 +254,7 @@ export type ScopeJudgeRequest = {
 export type ParseBcaResponse =
   | {
       ok: true
-      storagePath: string
+      storagePath: string | null
       fileSha256: string | null
       document: BcaDocument
       needsReview: boolean
@@ -270,9 +270,10 @@ export type ParseBcaResponse =
     }
 
 export async function parseBcaUpload(args: {
-  storagePath: string
+  storagePath?: string | null
   mimeType: string
   fileSha256: string
+  fileBase64?: string
   signal?: AbortSignal
 }): Promise<ParseBcaResponse> {
   const url = readUrl('aiParseBcaUrl')
