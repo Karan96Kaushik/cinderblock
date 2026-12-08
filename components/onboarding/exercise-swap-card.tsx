@@ -8,9 +8,10 @@ import { Haptic } from '@/lib/haptics'
 type ExerciseSwapCardProps = {
   slot: ResolvedSlot
   highlight?: boolean
+  layoutKey?: string
 }
 
-export function ExerciseSwapCard({ slot, highlight }: ExerciseSwapCardProps) {
+export function ExerciseSwapCard({ slot, highlight, layoutKey }: ExerciseSwapCardProps) {
   const [frame, setFrame] = useState(0)
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function ExerciseSwapCard({ slot, highlight }: ExerciseSwapCardProps) {
   return (
     <motion.article
       layout
-      layoutId={slot.slotId}
+      layoutId={layoutKey ?? slot.slotId}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}

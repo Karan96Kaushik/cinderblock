@@ -1,7 +1,7 @@
 import { createProgramTemplate } from '@/lib/program-json/template'
 import type { ProgramDocument } from '@/lib/program-json'
 import { getSplitTemplate } from './splits'
-import { resolveAllWorkoutSlots, buildAthleteProfile } from './resolver'
+import { resolveTrainingDays, buildAthleteProfile } from './resolver'
 import type { BcaHints, OnboardingAnswers, ResolvedSlot } from './types'
 
 function slotToExercise(slot: ResolvedSlot) {
@@ -13,25 +13,6 @@ function slotToExercise(slot: ResolvedSlot) {
     muscles: [...slot.exercise.muscles],
     notes: [...slot.exercise.notes],
   }
-}
-
-function workoutTitle(key: string): string {
-  const labels: Record<string, string> = {
-    fullBodyA: 'Full body A',
-    fullBodyB: 'Full body B',
-    fullBodyC: 'Full body C',
-    upperA: 'Upper A',
-    upperB: 'Upper B',
-    lowerA: 'Lower A',
-    lowerB: 'Lower B',
-    push: 'Push',
-    pushB: 'Push B',
-    pull: 'Pull',
-    pullB: 'Pull B',
-    legs: 'Legs',
-    legsB: 'Legs B',
-  }
-  return labels[key] ?? key
 }
 
 export function buildProgramFromOnboarding(
@@ -51,16 +32,18 @@ export function buildProgramFromOnboarding(
     'Rest',
   ]
 
-  const allSlots = resolveAllWorkoutSlots(answers, bca)
+  const trainingDays = resolveTrainingDays(answers, bca)
   const workouts: ProgramDocument['workouts'] = {}
-  for (const [key, slots] of Object.entries(allSlots)) {
-    workouts[key] = {
-      name: workoutTitle(key),
-      exercises: slots.map(slotToExercise),
+  for (const day of trainingDays) {
+    workouts[day.dayKey] = {
+      name: day.dayLabel,
+      exercises: day.slots.map(slotToExercise),
     }
   }
 
   const goals: string[] = []
+  const notes = profile.notes.trim()
+  if (notes) goals.push(notes)
   if (profile.goal === 'fat_loss') goals.push('Reduce body fat while keeping strength')
   else if (profile.goal === 'muscle_gain') goals.push('Build muscle and strength')
   else if (profile.goal === 'recomp') goals.push('Recomposition: lean mass up, fat down')
@@ -71,6 +54,7 @@ export function buildProgramFromOnboarding(
     'Leave 1–2 reps in reserve on compounds unless noted.',
     'Rest 2–3 min between compounds, 60–90 s on isolation.',
   ]
+  if (notes) globalNotes.push(`Injuries, preferences, or goals: ${notes}`)
   if (profile.injuryFlags.length) {
     globalNotes.push(`Train around: ${profile.injuryFlags.join(', ')} — stop if pain spikes.`)
   }

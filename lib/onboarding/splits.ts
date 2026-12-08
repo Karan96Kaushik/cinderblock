@@ -91,6 +91,19 @@ function restSchedule(trainingDays: string[]): string[] {
   return week
 }
 
+/** Training-day labels in workoutKeys order (rest days omitted). */
+export function trainingDayPlan(
+  split: SplitTemplate,
+  daysPerWeek: number,
+): { key: string; label: string }[] {
+  const week = split.scheduleForDays[daysPerWeek] ?? []
+  const labels = week.filter((label) => !/^rest$/i.test(label.trim()))
+  return split.workoutKeys.map((key, index) => ({
+    key,
+    label: labels[index] ?? key,
+  }))
+}
+
 export function getSplitTemplate(daysPerWeek: number, usePpl: boolean): SplitTemplate {
   if (daysPerWeek <= 2) {
     const workouts = ['fullBodyA', 'fullBodyB']
@@ -117,22 +130,6 @@ export function getSplitTemplate(daysPerWeek: number, usePpl: boolean): SplitTem
       workoutKeys: ['fullBodyA', 'fullBodyB', 'fullBodyC'],
       scheduleForDays: {
         3: restSchedule(['Full body A', 'Full body B', 'Full body C']),
-      },
-    }
-  }
-
-  if (daysPerWeek === 3 || (daysPerWeek >= 5 && usePpl)) {
-    return {
-      key: 'ppl',
-      label: 'Push / pull / legs',
-      previewDayId: 'push',
-      previewDayLabel: 'Push',
-      slots: PPL_PUSH,
-      workoutKeys: ['push', 'pull', 'legs'],
-      scheduleForDays: {
-        3: restSchedule(['Push', 'Pull', 'Legs']),
-        5: restSchedule(['Upper', 'Lower', 'Push', 'Pull', 'Legs']),
-        6: restSchedule(['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs']),
       },
     }
   }
@@ -165,15 +162,29 @@ export function getSplitTemplate(daysPerWeek: number, usePpl: boolean): SplitTem
     }
   }
 
+  if (daysPerWeek >= 6) {
+    return {
+      key: 'ppl-2x',
+      label: 'Push / pull / legs × 2',
+      previewDayId: 'push',
+      previewDayLabel: 'Push A',
+      slots: PPL_PUSH,
+      workoutKeys: ['push', 'pull', 'legs', 'pushB', 'pullB', 'legsB'],
+      scheduleForDays: {
+        6: restSchedule(['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B']),
+      },
+    }
+  }
+
   return {
-    key: 'ppl-2x',
-    label: 'Push / pull / legs × 2',
+    key: 'ppl',
+    label: 'Push / pull / legs',
     previewDayId: 'push',
-    previewDayLabel: 'Push A',
+    previewDayLabel: 'Push',
     slots: PPL_PUSH,
-    workoutKeys: ['push', 'pull', 'legs', 'pushB', 'pullB', 'legsB'],
+    workoutKeys: ['push', 'pull', 'legs'],
     scheduleForDays: {
-      6: restSchedule(['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B']),
+      3: restSchedule(['Push', 'Pull', 'Legs']),
     },
   }
 }

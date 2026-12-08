@@ -5,6 +5,8 @@ export type StoredOnboardingProfile = {
   completedAt: string
   daysPerWeek: number
   programId: string
+  /** Free-text injuries / goals box. Local copy; the plan document is the source Home reads. */
+  notes?: string
 }
 
 export function onboardingCompleteStorageKey(userId: string): string {

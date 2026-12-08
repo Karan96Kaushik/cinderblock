@@ -3,6 +3,7 @@ import { Upload, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/use-auth'
 import { formatOnboardingScanMetric } from '@/lib/bca/onboarding-hints'
+import { friendlySyncMessage } from '@/lib/sync-status'
 import {
   BCA_PARSE_SERVER_SNAPSHOT,
   getBcaParseState,
@@ -67,7 +68,11 @@ export function BcaUploadStep({ onContinue, onSkipAll }: BcaUploadStepProps) {
           <p>Skeletal muscle mass: {formatOnboardingScanMetric(metrics.smmKg, 'kg')}</p>
           <p>Percent body fat: {formatOnboardingScanMetric(metrics.pbfPct, '%')}</p>
           <p>BMI: {formatOnboardingScanMetric(metrics.bmi, 'bmi')}</p>
-          {state.warning ? <p className="text-destructive">{state.warning}</p> : null}
+          {state.warning ? (
+            <p className="text-muted-foreground">
+              Scan read. {friendlySyncMessage(state.warning, 'Saving the file to your account did not finish.')}
+            </p>
+          ) : null}
         </div>
       )}
 

@@ -67,4 +67,74 @@ describe('onboarding rules engine', () => {
     expect(brief).toMatch(/^Athlete profile:/m)
     expect(brief).toContain('Training days per week: 4')
   })
+
+  it('previews every training day and updates with days per week', () => {
+    for (const daysPerWeek of [2, 3, 4, 5, 6] as const) {
+      const result = resolveOnboardingPlan(defaultAnswers({ daysPerWeek, experience: 'some' }))
+      expect(result.days).toHaveLength(daysPerWeek)
+      expect(result.days.map((day) => day.dayLabel).join('|')).not.toContain('Rest')
+      expect(result.preview.dayKey).toBe(result.days[0]?.dayKey)
+    }
+    const four = resolveOnboardingPlan(defaultAnswers({ daysPerWeek: 4 }))
+    const six = resolveOnboardingPlan(defaultAnswers({ daysPerWeek: 6, experience: 'some' }))
+    expect(four.days.map((day) => day.dayLabel)).toEqual(['Upper A', 'Lower A', 'Upper B', 'Lower B'])
+    expect(six.days).toHaveLength(6)
+  })
+
+  it('keeps A and B days distinct and does not repeat an exercise inside a day', () => {
+    const result = resolveOnboardingPlan(
+      defaultAnswers({ daysPerWeek: 4, equipment: 'both', experience: 'some' }),
+    )
+    const byKey = Object.fromEntries(result.days.map((day) => [day.dayKey, day.slots.map((slot) => slot.exercise.id)]))
+    expect(byKey.upperA?.join('|')).not.toEqual(byKey.upperB?.join('|'))
+    expect(byKey.lowerA?.join('|')).not.toEqual(byKey.lowerB?.join('|'))
+    for (const day of result.days) {
+      const ids = day.slots.map((slot) => slot.exercise.id)
+      expect(new Set(ids).size).toBe(ids.length)
+      expect(ids.length).toBeGreaterThan(0)
+    }
+
+    const pushWeek = resolveOnboardingPlan(
+      defaultAnswers({ daysPerWeek: 3, equipment: 'machines', experience: 'some' }),
+    )
+    const push = pushWeek.days.find((day) => day.dayKey === 'push')
+    const pushIds = push?.slots.map((slot) => slot.exercise.id) ?? []
+    expect(new Set(pushIds).size).toBe(pushIds.length)
+    expect(pushIds.filter((id) => id === 'chest-press-machine').length).toBeLessThanOrEqual(1)
+  })
+
+  it('changes the preview when experience or equipment changes', () => {
+    const beginner = resolveOnboardingPlan(
+      defaultAnswers({ daysPerWeek: 4, experience: 'beginner', equipment: 'both' }),
+    )
+    const some = resolveOnboardingPlan(
+      defaultAnswers({ daysPerWeek: 4, experience: 'some', equipment: 'both' }),
+    )
+    const machines = resolveOnboardingPlan(
+      defaultAnswers({ daysPerWeek: 4, experience: 'some', equipment: 'machines' }),
+    )
+    const names = (result: ReturnType<typeof resolveOnboardingPlan>) =>
+      result.preview.slots.map((slot) => slot.exercise.id).join('|')
+    expect(names(beginner)).not.toEqual(names(some))
+    expect(names(some)).not.toEqual(names(machines))
+  })
+
+  it('uses body-scan body fat to keep a conditioning finisher on lower days', () => {
+    const withScan = resolveOnboardingPlan(defaultAnswers({ daysPerWeek: 4, equipment: 'both' }), {
+      pbfPct: 23.3,
+    })
+    const without = resolveOnboardingPlan(defaultAnswers({ daysPerWeek: 4, equipment: 'both' }))
+    const lower = withScan.days.find((day) => day.dayKey === 'lowerA')
+    expect(lower?.slots.some((slot) => slot.pattern === 'conditioning')).toBe(true)
+    const plain = without.days.find((day) => day.dayKey === 'lowerA')
+    expect(plain?.slots.some((slot) => slot.pattern === 'conditioning')).toBe(false)
+  })
+
+  it('stores free-text injuries and goals on the saved program', () => {
+    const notes = 'Recomposition, protect the left knee on lunges'
+    const program = buildProgramFromOnboarding(defaultAnswers({ notes, daysPerWeek: 4 }))
+    expect(program.goal[0]).toBe(notes)
+    expect(program.goal.some((goal) => goal.toLowerCase().includes('recomposition'))).toBe(true)
+    expect(program.globalNotes.some((note) => note.includes(notes))).toBe(true)
+  })
 })

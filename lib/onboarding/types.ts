@@ -92,13 +92,19 @@ export type ResolvedSlot = {
 }
 
 export type ResolvedDayPreview = {
+  dayKey: string
   splitLabel: string
   dayLabel: string
   slots: ResolvedSlot[]
 }
 
 export type ResolveResult = {
+  /** First training day. Kept so existing callers still have a single-day view. */
   preview: ResolvedDayPreview
+  /** Every training day for the selected days-per-week. */
+  days: ResolvedDayPreview[]
+  /** Mon-start week labels, including rest days. */
+  week: string[]
   profile: AthleteProfile
   splitKey: string
 }

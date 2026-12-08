@@ -3,7 +3,10 @@ import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
-import { writeActiveProgram } from '@/lib/active-plan'
+import { buildActivePlanPayload, writeActiveProgram } from '@/lib/active-plan'
+import { readDefaultRunningPlan } from '@/lib/running'
+import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
+import { reportSyncFailure } from '@/lib/sync-status'
 import { useAuth } from '@/hooks/use-auth'
 import {
   defaultAnswers,
@@ -55,9 +58,14 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
     const prev = prevResolved.current
     const changed = new Set<string>()
     if (prev) {
-      for (const slot of resolved.preview.slots) {
-        const old = prev.preview.slots.find((s) => s.slotId === slot.slotId)
-        if (old && old.exercise.id !== slot.exercise.id) changed.add(slot.slotId)
+      for (const day of resolved.days) {
+        const oldDay = prev.days.find((entry) => entry.dayKey === day.dayKey)
+        for (const slot of day.slots) {
+          const old = oldDay?.slots.find((entry) => entry.slotId === slot.slotId)
+          if (!old || old.exercise.id !== slot.exercise.id) {
+            changed.add(`${day.dayKey}:${slot.slotId}`)
+          }
+        }
       }
     }
     prevResolved.current = resolved
@@ -107,7 +115,14 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
           completedAt: new Date().toISOString(),
           daysPerWeek: merged.daysPerWeek,
           programId: result.programId,
+          notes: merged.notes.trim(),
         })
+        try {
+          await pushCloudActiveProgramPlan(user.id, buildActivePlanPayload(readDefaultRunningPlan()))
+        } catch (err) {
+          console.error('Plan sync failed; local plan kept', err)
+          reportSyncFailure(err)
+        }
       }
       Haptic.success()
       onDone()
