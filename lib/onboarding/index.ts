@@ -9,3 +9,6 @@ export * from './catalogue'
 export * from './enrich-plan'
 export * from './coach-protocol'
 export * from './starter-plan'
+
+export * from './exercise-edits'
+export * from './coach-patch'

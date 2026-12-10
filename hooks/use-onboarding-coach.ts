@@ -5,6 +5,9 @@ import {
   requestOnboardingCoach,
 } from '@/lib/amplify/ai-functions'
 import {
+  applyExerciseEdits,
+  summariseEdits,
+  type ExerciseEdit,
   buildRulesPlan,
   buildStarterPlan,
   changedExerciseKeys,
@@ -19,7 +22,7 @@ export type CoachTrigger = OnboardingAnswerKey | 'bca'
 
 export type CoachUpdate = {
   id: number
-  source: 'starter' | 'flash' | 'rules' | 'review'
+  source: 'starter' | 'flash' | 'rules' | 'review' | 'edit'
   headline: string
   changes: string[]
   trigger?: CoachTrigger | null
@@ -68,6 +71,10 @@ export function useOnboardingCoach() {
   ])
 
   const planRef = useRef(plan)
+  /** Latest plan from the coach, before the athlete's hand edits are laid over it. */
+  const baseRef = useRef(plan)
+  const editsRef = useRef<ExerciseEdit[]>([])
+  const [edits, setEditsState] = useState<ExerciseEdit[]>([])
   const inFlight = useRef(false)
   const pending = useRef<ReviseArgs | null>(null)
   const waiters = useRef<Array<() => void>>([])
@@ -84,7 +91,10 @@ export function useOnboardingCoach() {
   }, [])
 
   const applyPlan = useCallback(
-    (next: ProgramDocument, update: Omit<CoachUpdate, 'id'>) => {
+    (incoming: ProgramDocument, update: Omit<CoachUpdate, 'id'>, opts?: { keepBase?: boolean }) => {
+      if (!opts?.keepBase) baseRef.current = incoming
+      // Hand edits always win over what the coach returns.
+      const next = applyExerciseEdits(incoming, editsRef.current)
       const prev = planRef.current
       planRef.current = next
       if (!mounted.current) return
@@ -129,6 +139,7 @@ export function useOnboardingCoach() {
               answers: args.answers,
               lastAnswered: args.trigger,
               bca: args.bca,
+              exerciseEdits: summariseEdits(editsRef.current),
               plan: planRef.current,
             },
             { signal: controller.signal },
@@ -178,6 +189,16 @@ export function useOnboardingCoach() {
     [run],
   )
 
+  /** Replace the athlete's hand edits (remove / replace) and re-lay them over the coach's plan. */
+  const setEdits = useCallback(
+    (next: ExerciseEdit[], headline: string) => {
+      editsRef.current = next
+      setEditsState(next)
+      applyPlan(baseRef.current, { source: 'edit', headline, changes: [] }, { keepBase: true })
+    },
+    [applyPlan],
+  )
+
   /** Resolves once no revision is running or queued. */
   const settle = useCallback((): Promise<void> => {
     if (!inFlight.current && !pending.current) return Promise.resolve()
@@ -201,7 +222,13 @@ export function useOnboardingCoach() {
         const controller = new AbortController()
         abortRef.current = controller
         const result = await requestOnboardingCoach(
-          { stage: 'review', answers, bca, plan: planRef.current },
+          {
+            stage: 'review',
+            answers,
+            bca,
+            exerciseEdits: summariseEdits(editsRef.current),
+            plan: planRef.current,
+          },
           { signal: controller.signal },
         )
         if (!result.ok) {
@@ -237,6 +264,8 @@ export function useOnboardingCoach() {
     weekChanged,
     activity,
     updates,
+    edits,
+    setEdits,
     revise,
     settle,
     review,

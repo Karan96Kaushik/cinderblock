@@ -1,9 +1,5 @@
 import type { APIGatewayProxyResultV2, Context, LambdaFunctionURLEvent } from 'aws-lambda'
-import {
-  requestStructuredJson,
-  toProgramDocumentPatch,
-  type CerebrasProgramGeneration,
-} from '../../../lib/cerebras'
+import { requestStructuredJson } from '../../../lib/cerebras'
 import { createVertexClient, vertexConfigError } from '../../../lib/vertex/client'
 import { ProgramJsonManager, validateProgramDocument, type ProgramIssue } from '../../../lib/program-json'
 import type { ProgramDocument } from '../../../lib/program-json/types'
@@ -16,6 +12,7 @@ import {
   type OnboardingCoachRequest,
   type OnboardingCoachStage,
 } from '../../../lib/onboarding/coach-protocol'
+import { applyCoachPatch, type CoachPatchOutput } from '../../../lib/onboarding/coach-patch'
 import { json, jsonHeaders, parseJsonBody } from '../_shared/http'
 import { createLogger } from '../_shared/logger'
 import { checkRateLimit } from '../_shared/rateLimit'
@@ -26,11 +23,7 @@ const log = createLogger('ai-onboarding-plan')
 const DEFAULT_FLASH_MODEL = 'gemini-3.6-flash'
 const DEFAULT_PRO_MODEL = 'gemini-3.1-pro-preview'
 
-type CoachOutput = {
-  headline: string
-  changes: string[]
-  program: CerebrasProgramGeneration
-}
+type CoachOutput = CoachPatchOutput
 
 function env(name: string): string {
   const value = process.env[name]?.trim() ?? ''
@@ -53,13 +46,18 @@ function issuesToPrompt(issues: ProgramIssue[]): string {
     .join('; ')
 }
 
-function validateOutput(output: CoachOutput): { plan?: ProgramDocument; issues: ProgramIssue[] } {
-  const manager = ProgramJsonManager.createFromTemplate(toProgramDocumentPatch(output.program))
+type Validated = { plan?: ProgramDocument; issues: ProgramIssue[]; skipped: string[]; changed: boolean }
+
+/** Applies the coach's edits to the draft, then validates the whole result. */
+function validateOutput(draft: ProgramDocument, output: CoachOutput): Validated {
+  const patched = applyCoachPatch(draft, output.edits)
+  const meta = { skipped: patched.skipped, changed: patched.changed }
+  const manager = ProgramJsonManager.createFromTemplate(patched.plan)
   const validation = manager.validate()
-  if (!validation.ok) return { issues: validation.issues }
+  if (!validation.ok) return { issues: validation.issues, ...meta }
   const errors = manager.diagnose().filter((issue) => issue.severity === 'error')
-  if (errors.length) return { issues: errors }
-  return { plan: manager.get(), issues: [] }
+  if (errors.length) return { issues: errors, ...meta }
+  return { plan: manager.get(), issues: [], ...meta }
 }
 
 function cleanList(values: unknown, max: number): string[] {
@@ -70,6 +68,29 @@ function cleanList(values: unknown, max: number): string[] {
     .slice(0, max)
 }
 
+function cleanNames(values: unknown, max: number): string[] {
+  if (!Array.isArray(values)) return []
+  return values
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().slice(0, 80))
+    .slice(0, max)
+}
+
+function cleanEdits(value: unknown): OnboardingCoachRequest['exerciseEdits'] {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as { removed?: unknown; replaced?: unknown }
+  const replaced = Array.isArray(raw.replaced)
+    ? raw.replaced
+        .filter((r): r is { from: string; to: string } =>
+          Boolean(r) && typeof (r as { from?: unknown }).from === 'string' && typeof (r as { to?: unknown }).to === 'string',
+        )
+        .map((r) => ({ from: r.from.trim().slice(0, 80), to: r.to.trim().slice(0, 80) }))
+        .slice(0, 30)
+    : []
+  const removed = cleanNames(raw.removed, 30)
+  return removed.length || replaced.length ? { removed, replaced } : null
+}
+
 async function runCoach(
   request: OnboardingCoachRequest,
   model: string,
@@ -77,7 +98,7 @@ async function runCoach(
 ): Promise<CoachOutput> {
   const client = createVertexClient({ model })
   const repair = repairErrors
-    ? `\n\nYour previous output failed validation: ${repairErrors}. Fix it and return corrected JSON only.`
+    ? `\n\nYour previous edits produced an invalid plan: ${repairErrors}. Return a corrected set of edits against the same draft, JSON only.`
     : ''
   const result = await requestStructuredJson<CoachOutput>({
     prompt: `${buildOnboardingCoachPrompt(request)}${repair}`,
@@ -143,6 +164,7 @@ export const handler = async (
       answers: body?.answers && typeof body.answers === 'object' ? body.answers : {},
       lastAnswered: body?.lastAnswered ?? null,
       bca: body?.bca && typeof body.bca === 'object' ? body.bca : null,
+      exerciseEdits: cleanEdits(body?.exerciseEdits),
       plan: current.data,
     }
     const model = modelFor(stage)
@@ -159,13 +181,13 @@ export const handler = async (
       })
     }
 
-    let validated = validateOutput(output)
+    let validated = validateOutput(request.plan, output)
     // Revise favours speed: one shot, the client keeps its draft on failure.
     // Review gets one repair attempt because it is the plan the athlete keeps.
     if (!validated.plan && stage === 'review') {
       try {
         output = await runCoach(request, model, issuesToPrompt(validated.issues))
-        validated = validateOutput(output)
+        validated = validateOutput(request.plan, output)
       } catch (err) {
         log.errorWithCause('vertex.repair_failed', err, { ...base, userId: user.id, stage, model })
       }
@@ -177,6 +199,7 @@ export const handler = async (
         userId: user.id,
         stage,
         issueCount: validated.issues.length,
+        skipped: validated.skipped,
       })
       return json(200, {
         ok: false,
@@ -191,6 +214,8 @@ export const handler = async (
       stage,
       model,
       durationMs: Date.now() - startedAt,
+      changed: validated.changed,
+      skipped: validated.skipped,
     })
 
     return json(200, {

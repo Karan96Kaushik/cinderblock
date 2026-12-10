@@ -25,6 +25,7 @@ import { BcaUploadStep } from './bca-upload-step'
 import { CoachStatus } from './coach-status'
 import { CoachReviewPanel, type ReviewPhase } from './coach-review-panel'
 import { PlanDraftPreview } from './plan-draft-preview'
+import { ExerciseEditStep } from './exercise-edit-step'
 import { Haptic } from '@/lib/haptics'
 
 type OnboardingPageProps = {
@@ -32,7 +33,7 @@ type OnboardingPageProps = {
   onBack?: () => void
 }
 
-type Phase = 'bca' | 'questions' | 'review'
+type Phase = 'bca' | 'questions' | 'exercises' | 'review'
 
 function answerIsSet(answers: OnboardingAnswers, key: OnboardingAnswerKey): boolean {
   const value = answers[key]
@@ -189,7 +190,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
       setStepIndex((i) => i + 1)
       return
     }
-    void finish()
+    setPhase('exercises')
   }
 
   const goPrev = () => {
@@ -235,7 +236,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
                     Next <ArrowRight className="h-4 w-4 ml-1" />
                   </>
                 ) : (
-                  'Finish & review plan'
+                  'Next: tweak exercises'
                 )}
               </Button>
             </div>
@@ -251,14 +252,29 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
           />
         )}
 
-        {phase === 'questions' && <CoachStatus activity={coach.activity} latest={latestUpdate} />}
+        {phase === 'exercises' && (
+          <ExerciseEditStep
+            plan={coach.plan}
+            edits={coach.edits}
+            busy={coach.activity.kind !== 'idle'}
+            onEdits={coach.setEdits}
+            onBack={() => setPhase('questions')}
+            onContinue={() => void finish()}
+          />
+        )}
 
-        <PlanDraftPreview
-          plan={finalPlan ?? coach.plan}
-          changedKeys={coach.changedKeys}
-          weekChanged={coach.weekChanged}
-          busy={coach.activity.kind !== 'idle'}
-        />
+        {(phase === 'questions' || phase === 'exercises') && (
+          <CoachStatus activity={coach.activity} latest={latestUpdate} />
+        )}
+
+        {phase !== 'exercises' && (
+          <PlanDraftPreview
+            plan={finalPlan ?? coach.plan}
+            changedKeys={coach.changedKeys}
+            weekChanged={coach.weekChanged}
+            busy={coach.activity.kind !== 'idle'}
+          />
+        )}
       </div>
     </div>
   )

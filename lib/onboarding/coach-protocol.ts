@@ -6,9 +6,10 @@
  * - revise: a fast Flash model adjusts the current draft after each answer.
  * - review: a Pro model audits the finished draft once onboarding completes.
  */
-import { cerebrasProgramGenerationSchema } from '../cerebras/program-schema'
+import { coachPatchSchema, PATCH_RULES } from './coach-patch'
 import type { ProgramDocument } from '../program-json/types'
 import type { BcaHints, OnboardingAnswers } from './types'
+import type { ExerciseEditsSummary } from './exercise-edits'
 
 export type OnboardingCoachStage = 'revise' | 'review'
 
@@ -21,6 +22,8 @@ export type OnboardingCoachRequest = {
   /** The answer that triggered this revision (revise stage). */
   lastAnswered?: OnboardingAnswerKey | 'bca' | null
   bca?: BcaHints | null
+  /** Exercises the athlete removed or replaced by hand. Never bring them back. */
+  exerciseEdits?: ExerciseEditsSummary | null
   plan: ProgramDocument
 }
 
@@ -40,7 +43,10 @@ export type OnboardingCoachFailure = {
 
 export type OnboardingCoachResponse = OnboardingCoachSuccess | OnboardingCoachFailure
 
-/** Model output: a short explanation plus the full revised program. */
+/**
+ * Model output: a short explanation plus only the edits to make. The Lambda applies
+ * the edits to the draft and returns the full plan, so the client contract is unchanged.
+ */
 export const onboardingCoachSchema = {
   type: 'object',
   properties: {
@@ -53,9 +59,9 @@ export const onboardingCoachSchema = {
       items: { type: 'string' },
       description: 'Up to 4 concrete edits, each under 80 chars. Empty if nothing changed.',
     },
-    program: cerebrasProgramGenerationSchema,
+    edits: coachPatchSchema,
   },
-  required: ['headline', 'changes', 'program'],
+  required: ['headline', 'changes', 'edits'],
   additionalProperties: false,
 } as const
 
@@ -67,10 +73,11 @@ const SHARED_RULES = `Program JSON conventions (must follow exactly):
 - Workout "key" values are short camelCase ids, unique per workout (e.g. "upperA").
 - schedule.day1..day7 is Monday..Sunday. Each value is exactly a workout "name" or "Rest".
 - Every workout must appear in the schedule at least once; the number of non-Rest days equals the athlete's days per week when known.
-- "weeks" phase ids look like "week1-2". Keep "version" as "1.0".
 - Use common, gym-standard exercise names (e.g. "Goblet Squat", "Lat Pulldown").
 - Respect injuries: remove or substitute movements that load an injured joint, and say so in a note.
-- Respect equipment: machines-only athletes get machine/cable options; free-weight athletes get dumbbell/barbell/bodyweight options.`
+- Respect equipment: machines-only athletes get machine/cable options; free-weight athletes get dumbbell/barbell/bodyweight options.
+
+${PATCH_RULES}`
 
 export const ONBOARDING_REVISE_CONTEXT = `You are Cinderblock's onboarding coach. An athlete is answering setup questions one at a time while watching their training plan change live.
 After each answer you receive the current draft plan and everything answered so far. Revise the draft so it fits every answer.
@@ -82,7 +89,7 @@ Return only JSON matching the schema.`
 
 export const ONBOARDING_REVIEW_CONTEXT = `You are Cinderblock's head coach reviewing a training plan a junior coach drafted live during onboarding.
 Audit it against the athlete's full profile: weekly volume per muscle group, push/pull and knee/hip balance, recovery between sessions hitting the same muscles, exercise order (compounds first), injury and equipment constraints, suitability for their experience, and alignment with their goal.
-Fix any real problems. If the plan is already sound, return it unchanged and say so.
+Fix any real problems. If the plan is already sound, return every edit field empty and say so.
 Your headline speaks to the athlete in second person, British English, and summarises the review in one sentence.
 List each fix in "changes"; leave "changes" empty when nothing needed fixing.
 ${SHARED_RULES}
@@ -140,11 +147,21 @@ export function describeBca(bca?: BcaHints | null): string {
   return lines.length ? `Body scan:\n${lines.join('\n')}` : ''
 }
 
+export function describeExerciseEdits(edits?: ExerciseEditsSummary | null): string {
+  if (!edits || (!edits.removed.length && !edits.replaced.length)) return ''
+  const lines: string[] = []
+  for (const name of edits.removed) lines.push(`- Removed: ${name}`)
+  for (const item of edits.replaced) lines.push(`- Replaced ${item.from} with ${item.to}`)
+  return `The athlete edited exercises by hand (they dislike them or lack the equipment). Keep these edits exactly. Never reintroduce a removed or replaced exercise, and do not swap their chosen replacements. If an edit leaves a muscle group under-trained, cover it with a different exercise:\n${lines.join('\n')}`
+}
+
 export function buildOnboardingCoachPrompt(request: OnboardingCoachRequest): string {
   const parts: string[] = []
   parts.push(`Athlete answers so far:\n${describeAnswers(request.answers)}`)
   const bca = describeBca(request.bca)
   if (bca) parts.push(bca)
+  const edits = describeExerciseEdits(request.exerciseEdits)
+  if (edits) parts.push(edits)
   if (request.stage === 'revise' && request.lastAnswered) {
     const label =
       request.lastAnswered === 'bca' ? 'Body scan' : ANSWER_LABELS[request.lastAnswered] ?? request.lastAnswered
