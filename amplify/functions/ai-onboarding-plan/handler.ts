@@ -24,7 +24,7 @@ import { verifySupabaseAuth } from '../_shared/verifySupabaseAuth'
 const log = createLogger('ai-onboarding-plan')
 
 const DEFAULT_FLASH_MODEL = 'gemini-3.6-flash'
-const DEFAULT_PRO_MODEL = 'gemini-3.6-pro'
+const DEFAULT_PRO_MODEL = 'gemini-3.1-pro-preview'
 
 type CoachOutput = {
   headline: string

@@ -63,6 +63,18 @@ type AuthContextValue = {
   clearError: () => void
 }
 
+/**
+ * Where Supabase email links (confirm sign-up, reset password) send the user.
+ * Hardcoded to the beta deployment for now; override with VITE_AUTH_REDIRECT_URL.
+ * The URL must also be in Supabase → Authentication → URL Configuration → Redirect URLs.
+ */
+const DEFAULT_AUTH_REDIRECT_URL = 'https://beta.d1yasqjuytnxh5.amplifyapp.com/'
+
+function authRedirectUrl(): string {
+  const override = (import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined)?.trim()
+  return override || DEFAULT_AUTH_REDIRECT_URL
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 function readStoredApiAuth(): { user: AuthUser | null; token: string | null } {
@@ -320,6 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error: authError } = await supabase.auth.signUp({
         email,
         password,
+        options: { emailRedirectTo: authRedirectUrl() },
       })
       if (authError) throw new Error(formatAuthError(authError))
 
@@ -377,7 +390,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('Password reset requires Supabase')
     }
 
-    const redirectTo = `${window.location.origin}${paths.login()}`
+    const redirectTo = new URL(paths.login(), authRedirectUrl()).toString()
     const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo,
     })
