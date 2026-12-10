@@ -10,6 +10,8 @@ import {
   applyActivePlanProgram,
   buildActivePlanPayload,
   createDefaultActivePlan,
+  DEFAULT_PROGRAM_ID,
+  getActiveProgramId,
   type ActivePlanPayload,
 } from '@/lib/active-plan'
 import type { ProgramVersionSource } from '@/lib/program-version'
@@ -26,6 +28,7 @@ import { notifyTrainingLogChanged } from '@/lib/sync/events'
 import { clearActiveRunSession, writeRunLog } from '@/lib/running'
 import { pullAndMergeTrainingLog } from './training-log-sync'
 import { migrateLegacyDeviceIdIfNeeded } from '@/lib/device-id'
+import { isOnboardingComplete } from '@/lib/onboarding/storage'
 
 export const ACTIVE_PLAN_EVENT = 'cinderblock:active-plan'
 
@@ -67,7 +70,8 @@ function clearForeignSettingsAndPlan() {
 
 /**
  * Pull configuration, active plan (foundation program + running), and training logs.
- * New users with no remote row are seeded with the foundation-7-june plan.
+ * New users with no remote row are seeded with the foundation-7-june plan (flagged `seeded`
+ * so onboarding still runs and replaces it).
  * Never seeds another account's remote from this device's local data when switching.
  */
 export async function pullAndMergeCloudConfig(userId: string): Promise<CloudConfigPull> {
@@ -105,7 +109,16 @@ export async function pullAndMergeCloudConfig(userId: string): Promise<CloudConf
     await upsertRemoteSettings(userId, localSettings)
   }
 
-  if (remotePlan) {
+  const localOnboardedPlan =
+    canUseLocal && isOnboardingComplete(userId) && getActiveProgramId() !== DEFAULT_PROGRAM_ID
+
+  if (remotePlan?.seeded && localOnboardedPlan) {
+    // Onboarding finished here but its push never landed: the remote still holds the
+    // foundation seed. Keep the athlete's plan and replace the seed instead of reverting.
+    plan = localPlan
+    await upsertRemoteActivePlan(userId, plan)
+    await recordProgramVersionSafe(userId, plan, 'import', 'onboarding')
+  } else if (remotePlan) {
     plan = remotePlan.plan
     applyActivePlanProgram(plan)
     notifyActivePlanChanged(plan.running)
@@ -115,7 +128,8 @@ export async function pullAndMergeCloudConfig(userId: string): Promise<CloudConf
     }
   } else {
     // Always seed new accounts with foundation-7-june (+ running defaults / local).
-    plan = localPlan
+    // Marked seeded so the onboarding gate still sends the athlete through setup.
+    plan = localOnboardedPlan ? localPlan : { ...localPlan, seeded: true }
     applyActivePlanProgram(plan)
     notifyActivePlanChanged(plan.running)
     await upsertRemoteActivePlan(userId, plan)

@@ -1,5 +1,10 @@
 import { createVertexClient, type VertexClient, type VertexClientOptions } from '../vertex/client'
-import type { CerebrasChatResponse, CerebrasMessage, CerebrasUsage } from './types'
+import type {
+  CerebrasChatResponse,
+  CerebrasMessage,
+  CerebrasReasoningEffort,
+  CerebrasUsage,
+} from './types'
 
 export type StructuredJsonRequest = {
   /** The user-facing instruction / task. */
@@ -12,6 +17,8 @@ export type StructuredJsonRequest = {
   schema: Record<string, unknown>
   model?: string
   temperature?: number
+  /** Thinking budget hint; omit to use the model default. */
+  reasoningEffort?: CerebrasReasoningEffort
   /** Defaults to true (constrained decoding). */
   strict?: boolean
   /** Reuse an existing client instead of creating one from env/options. */
@@ -61,6 +68,7 @@ export async function requestStructuredJson<T = unknown>(
     model: request.model,
     messages,
     temperature: request.temperature,
+    reasoningEffort: request.reasoningEffort,
     responseFormat: {
       type: 'json_schema',
       jsonSchema: {

@@ -9,11 +9,17 @@ function isLegacyRunningOnlyPlan(raw: unknown): boolean {
   return !('program' in record) && !('programId' in record)
 }
 
+function isSeededPlan(raw: unknown): boolean {
+  return Boolean(raw && typeof raw === 'object' && (raw as { seeded?: unknown }).seeded === true)
+}
+
 export async function fetchRemoteActivePlan(userId: string): Promise<{
   plan: ActivePlanPayload
   updatedAt: string
   /** True when the stored row was a pre-program RunningPlan and should be re-saved. */
   needsUpgrade: boolean
+  /** True for the automatic foundation row written before the athlete finished onboarding. */
+  seeded: boolean
 } | null> {
   const { data, error } = await supabase
     .from('user_active_plan')
@@ -28,6 +34,7 @@ export async function fetchRemoteActivePlan(userId: string): Promise<{
     plan: normalizeActivePlanPayload(data.plan, DEFAULT_RUNNING_PLAN),
     updatedAt: data.updated_at,
     needsUpgrade: isLegacyRunningOnlyPlan(data.plan),
+    seeded: isSeededPlan(data.plan),
   }
 }
 

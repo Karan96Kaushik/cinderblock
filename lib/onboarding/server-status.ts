@@ -38,7 +38,8 @@ export function resolveOnboardingServerSignal(userId: string): Promise<void> {
 
     try {
       const plan = await fetchRemoteActivePlan(userId)
-      if (plan) {
+      // The automatic foundation seed is not a finished onboarding.
+      if (plan && !plan.seeded) {
         markOnboardingCompleteFromServer(userId)
         signals.set(userId, 'complete')
       } else {

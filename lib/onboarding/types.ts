@@ -1,4 +1,4 @@
-import type { ProgramDocument } from '@/lib/program-json'
+import type { ProgramDocument } from '../program-json'
 
 export type MovementPattern =
   | 'squat'

@@ -359,6 +359,7 @@ export class VertexClient {
     }
     if (request.temperature !== undefined) body.temperature = request.temperature
     if (request.maxTokens !== undefined) body.max_tokens = request.maxTokens
+    if (request.reasoningEffort) body.reasoning_effort = request.reasoningEffort
     if (request.responseFormat) body.response_format = toResponseFormatPayload(request.responseFormat)
     if (request.stream) body.stream = true
     return body

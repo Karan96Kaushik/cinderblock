@@ -6,6 +6,10 @@ import { type AiChatMode, type ChatTurn } from '@/lib/ai-chat'
 import type { ProgramDocument, ProgramIssue } from '@/lib/program-json'
 import type { BcaDocument } from '@/lib/bca/schema'
 import type { SanityIssue } from '@/lib/bca/sanity'
+import type {
+  OnboardingCoachRequest,
+  OnboardingCoachResponse,
+} from '@/lib/onboarding/coach-protocol'
 
 type AmplifyOutputsCustom = {
   testFunctionUrl?: string
@@ -15,6 +19,7 @@ type AmplifyOutputsCustom = {
   aiScopeJudgeUrl?: string
   aiFoodLogUrl?: string
   aiParseBcaUrl?: string
+  aiOnboardingPlanUrl?: string
 }
 
 function getCustom(): AmplifyOutputsCustom {
@@ -44,7 +49,10 @@ export function isFoodLogAiConfigured(): boolean {
 
 export function isBcaParseConfigured(): boolean {
   return Boolean(readUrl('aiParseBcaUrl'))
+}
 
+export function isOnboardingCoachConfigured(): boolean {
+  return Boolean(readUrl('aiOnboardingPlanUrl'))
 }
 
 async function getAccessToken(): Promise<string> {
@@ -387,4 +395,30 @@ export async function identifyFoodWithAi(args: {
   }
 
   return { ok: true, result: payload.result }
+}
+
+/** Flash revision (stage "revise") or Pro review (stage "review") of the onboarding draft. */
+export async function requestOnboardingCoach(
+  request: OnboardingCoachRequest,
+  init?: { signal?: AbortSignal },
+): Promise<OnboardingCoachResponse> {
+  const url = readUrl('aiOnboardingPlanUrl')
+  if (!url) {
+    return { ok: false, reason: 'not_configured', error: 'Onboarding coach URL is not set.' }
+  }
+
+  const response = await authorizedFetch(url, request, { signal: init?.signal })
+  const payload = (await readFunctionJson(response).catch(() => ({}))) as Partial<
+    OnboardingCoachResponse
+  > & { error?: string; reason?: string }
+
+  if (!response.ok || payload.ok !== true || !('plan' in payload) || !payload.plan) {
+    return {
+      ok: false,
+      reason: payload.reason ?? `http_${response.status}`,
+      error: payload.error ?? `Onboarding coach failed (HTTP ${response.status})`,
+    }
+  }
+
+  return payload as OnboardingCoachResponse
 }

@@ -8,6 +8,7 @@ import { aiScopeJudge } from './functions/ai-scope-judge/resource'
 
 import { aiFoodLog } from './functions/ai-food-log/resource'
 import { aiParseBca } from './functions/ai-parse-bca/resource'
+import { aiOnboardingPlan } from './functions/ai-onboarding-plan/resource'
 
 
 /**
@@ -26,6 +27,7 @@ const backend = defineBackend({
   aiScopeJudge,
   aiFoodLog,
   aiParseBca,
+  aiOnboardingPlan,
 })
 
 const cors = {
@@ -63,6 +65,9 @@ const aiFoodLogUrl = backend.aiFoodLog.resources.lambda.addFunctionUrl(functionU
 
 const aiParseBcaUrl = backend.aiParseBca.resources.lambda.addFunctionUrl(functionUrlOptions)
 
+const aiOnboardingPlanUrl =
+  backend.aiOnboardingPlan.resources.lambda.addFunctionUrl(functionUrlOptions)
+
 backend.addOutput({
   custom: {
     testFunctionUrl: testFunctionUrl.url,
@@ -74,6 +79,8 @@ backend.addOutput({
     aiFoodLogUrl: aiFoodLogUrl.url,
 
     aiParseBcaUrl: aiParseBcaUrl.url,
+
+    aiOnboardingPlanUrl: aiOnboardingPlanUrl.url,
 
   },
 })

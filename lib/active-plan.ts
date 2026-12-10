@@ -20,6 +20,8 @@ export type ActivePlanPayload = {
   programId: string
   program: ProgramDocument
   running: RunningPlan
+  /** Set only on the automatic foundation row written before onboarding finishes. */
+  seeded?: boolean
 }
 
 const listeners = new Set<() => void>()
