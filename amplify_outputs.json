@@ -5,6 +5,8 @@
     "aiExtractJsonUrl": "https://gywt7vutv4fc74pmx6ij5tquki0ptnli.lambda-url.ap-south-1.on.aws/",
     "aiChatUrl": "https://lqexdakmixy5biirtbiqs54rcm0lcvep.lambda-url.ap-south-1.on.aws/",
     "reportIssueUrl": "https://c7mc7kgcaya4pngvefaq6vy5ia0fgovs.lambda-url.ap-south-1.on.aws/",
-    "aiScopeJudgeUrl": "https://34rvht2qedghug46qp5okftn4m0dkssw.lambda-url.ap-south-1.on.aws/"
+    "aiScopeJudgeUrl": "https://34rvht2qedghug46qp5okftn4m0dkssw.lambda-url.ap-south-1.on.aws/",
+    "aiOnboardingPlanUrl": "https://q5zkniwpnuyjldcxdvecnnjasi0wpizv.lambda-url.ap-south-1.on.aws/",
+    "aiParseBcaUrl": "https://cyn5rnufhdt4fup6axixwehzi40dlizt.lambda-url.ap-south-1.on.aws/"
   }
 }
