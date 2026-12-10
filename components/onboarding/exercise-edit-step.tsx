@@ -20,6 +20,7 @@ import {
 } from '@/lib/onboarding'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
+import { ExerciseThumb } from '@/components/exercise-thumb'
 
 type ExerciseEditStepProps = {
   /** The plan with the athlete's edits already applied. */
@@ -125,6 +126,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                       isCustom ? 'border-neon-orange/60' : 'border-border',
                     )}
                   >
+                    <ExerciseThumb name={exercise.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
                         {exercise.muscles.slice(0, 2).join(' · ') || 'Exercise'}
@@ -231,7 +233,8 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                       className="flex w-full items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:border-neon-orange/50"
                       onClick={() => target && replace(target, catalogueToProgramExercise(option, target.sets))}
                     >
-                      <span className="min-w-0">
+                      <ExerciseThumb name={option.name} />
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{option.name}</span>
                         <span className="block truncate text-xs font-mono text-muted-foreground">
                           {option.muscles.slice(0, 2).join(' · ')} · {option.equipment.join(', ')}

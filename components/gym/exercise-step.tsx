@@ -7,6 +7,7 @@ import { createEmptySet, formatSetSummary, hasSetLogData, isSetComplete } from '
 import { isTimedHoldExercise } from '@/lib/program'
 import { useSettings } from '@/hooks/use-settings'
 import { ExerciseRefVideoLink } from './exercise-ref-video-link'
+import { ExerciseThumb } from '@/components/exercise-thumb'
 interface ExerciseStepProps {
   exercise: ProgramExercise
   log: ExerciseLog | undefined
@@ -148,6 +149,7 @@ export function ExerciseStep({
     <div className="flex flex-col">
       {/* Exercise name + target */}
       <div className="mb-6">
+        <ExerciseThumb name={exercise.name} variant="hero" className="mb-4" />
         <div className="flex items-start justify-between gap-3">
           <h2
             className={cn(

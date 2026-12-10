@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import type { ProgramDocument } from '@/lib/program-json'
 import { cn } from '@/lib/utils'
+import { ExerciseThumb } from '@/components/exercise-thumb'
 
 type PlanDraftPreviewProps = {
   plan: ProgramDocument
@@ -72,19 +73,22 @@ export function PlanDraftPreview({ plan, changedKeys, weekChanged, busy }: PlanD
                       exit={{ opacity: 0, scale: 0.96 }}
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                       className={cn(
-                        'rounded-lg border bg-card/60 p-3',
+                        'flex items-center gap-3 rounded-lg border bg-card/60 p-3',
                         changed
                           ? 'border-neon-orange shadow-[0_0_24px_rgba(255,107,44,0.3)]'
                           : 'border-border',
                       )}
                     >
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono truncate">
-                        {exercise.muscles.slice(0, 2).join(' · ') || 'Exercise'}
-                      </p>
-                      <h4 className="text-sm font-semibold text-foreground">{exercise.name}</h4>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {exercise.sets} × {exercise.reps ?? exercise.duration ?? '—'}
-                      </p>
+                      <ExerciseThumb name={exercise.name} />
+                      <div className="min-w-0">
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono truncate">
+                          {exercise.muscles.slice(0, 2).join(' · ') || 'Exercise'}
+                        </p>
+                        <h4 className="text-sm font-semibold text-foreground">{exercise.name}</h4>
+                        <p className="text-xs text-muted-foreground font-mono">
+                          {exercise.sets} × {exercise.reps ?? exercise.duration ?? '—'}
+                        </p>
+                      </div>
                     </motion.article>
                   )
                 })}
