@@ -23,6 +23,16 @@ const TIPS = [
   'Protein at roughly 1.6–2.2 g per kg of body weight supports muscle gain.',
 ]
 
+/** Steps are paced to span a typical review rather than finishing in the first few seconds. */
+const STEP_INTERVAL_MS = 8000
+
+/** Honest elapsed-time copy: the Pro review can take over a minute. */
+function elapsedLabel(elapsed: number): string {
+  if (elapsed < 45) return `${elapsed}s · a thorough review can take up to a minute`
+  if (elapsed < 90) return `${elapsed}s · still checking, this one is taking a little longer`
+  return `${elapsed}s · taking longer than usual. If it does not finish, we keep your draft.`
+}
+
 export type ReviewPhase =
   | { kind: 'reviewing' }
   | { kind: 'saving' }
@@ -52,7 +62,7 @@ export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachRev
     const started = Date.now()
     const steps = window.setInterval(
       () => setStepIndex((i) => Math.min(i + 1, REVIEW_STEPS.length - 1)),
-      2200,
+      STEP_INTERVAL_MS,
     )
     const tips = window.setInterval(() => setTipIndex((i) => (i + 1) % TIPS.length), 5000)
     const clock = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
@@ -138,7 +148,7 @@ export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachRev
             </AnimatePresence>
           </div>
           <p className="text-xs font-mono text-muted-foreground">
-            {elapsed < 20 ? `${elapsed}s · usually takes 10–30 seconds` : `${elapsed}s · nearly there`}
+            {phase.kind === 'saving' ? 'Saving…' : elapsedLabel(elapsed)}
           </p>
         </>
       ) : null}

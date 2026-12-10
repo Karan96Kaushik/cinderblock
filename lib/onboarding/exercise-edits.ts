@@ -1,4 +1,4 @@
-import type { ProgramDocument, ProgramExercise } from '@/lib/program-json'
+import type { ProgramDocument, ProgramExercise } from '../program-json'
 import { EXERCISE_CATALOGUE } from './catalogue'
 import type { CatalogueExercise, EquipmentTag } from './types'
 
