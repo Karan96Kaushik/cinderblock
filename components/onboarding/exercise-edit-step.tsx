@@ -26,8 +26,6 @@ type ExerciseEditStepProps = {
   /** The plan with the athlete's edits already applied. */
   plan: ProgramDocument
   edits: ExerciseEdit[]
-  /** True while the coach is still revising: edits wait so they are not overwritten. */
-  busy: boolean
   onEdits: (next: ExerciseEdit[], headline: string) => void
   onBack: () => void
   onContinue: () => void
@@ -43,8 +41,8 @@ const FILTERS: Array<{ id: EquipmentFilter; label: string }> = [
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-/** Lets the athlete drop or swap exercises they dislike or cannot do before the head coach review. */
-export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinue }: ExerciseEditStepProps) {
+/** Lets the athlete drop or swap exercises they dislike or cannot do, after the head coach review. */
+export function ExerciseEditStep({ plan, edits, onEdits, onBack, onContinue }: ExerciseEditStepProps) {
   const [target, setTarget] = useState<ProgramExercise | null>(null)
   const [filter, setFilter] = useState<EquipmentFilter>('all')
   const [custom, setCustom] = useState('')
@@ -63,7 +61,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
   )
 
   const remove = (exercise: ProgramExercise) => {
-    if (busy || removalEmptiesWorkout(plan, exercise.name)) return
+    if (removalEmptiesWorkout(plan, exercise.name)) return
     Haptic.selection()
     // Removing a replacement removes the original too, so it does not reappear.
     const chained = replaced.find((e) => sameName(e.to.name, exercise.name))
@@ -99,15 +97,9 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
         <h2 className="text-xl font-semibold">Anything you don&apos;t like or can&apos;t do?</h2>
         <p className="text-sm text-muted-foreground">
           Replace or remove exercises you dislike or don&apos;t have the kit for. A change applies to every day the
-          exercise appears, and the head coach keeps it in mind when reviewing.
+          exercise appears. The head coach has already reviewed your plan, so check the balance still suits you.
         </p>
       </div>
-
-      {busy ? (
-        <p className="rounded-md border border-border bg-card/60 px-3 py-2 text-xs font-mono text-muted-foreground">
-          The coach is still finishing your last answer. Editing unlocks in a moment.
-        </p>
-      ) : null}
 
       <div className="space-y-5">
         {workouts.map(([workoutKey, workout]) => (
@@ -141,7 +133,6 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={busy}
                       aria-label={`Replace ${exercise.name}`}
                       onClick={() => setTarget(exercise)}
                     >
@@ -151,7 +142,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={busy || blocked}
+                      disabled={blocked}
                       title={blocked ? 'A workout needs at least one exercise' : undefined}
                       aria-label={`Remove ${exercise.name}`}
                       onClick={() => remove(exercise)}
@@ -175,7 +166,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                 <span className="min-w-0 truncate">
                   <span className="text-muted-foreground line-through">{edit.from}</span> → {edit.to.name}
                 </span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => undo(edit)} disabled={busy}>
+                <Button type="button" size="sm" variant="ghost" onClick={() => undo(edit)} >
                   <Undo2 className="mr-1 h-3.5 w-3.5" /> Undo
                 </Button>
               </li>
@@ -185,7 +176,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
                 <span className="min-w-0 truncate">
                   <span className="text-muted-foreground">Removed</span> {edit.name}
                 </span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => undo(edit)} disabled={busy}>
+                <Button type="button" size="sm" variant="ghost" onClick={() => undo(edit)} >
                   <Undo2 className="mr-1 h-3.5 w-3.5" /> Undo
                 </Button>
               </li>
@@ -198,9 +189,7 @@ export function ExerciseEditStep({ plan, edits, busy, onEdits, onBack, onContinu
         <Button variant="outline" onClick={onBack}>
           <ArrowLeft className="mr-1 h-4 w-4" /> Back
         </Button>
-        <Button onClick={onContinue} disabled={busy}>
-          {edits.length ? 'Looks good — review my plan' : 'Skip — review my plan'}
-        </Button>
+        <Button onClick={onContinue}>{edits.length ? 'Save & start training' : 'Start training'}</Button>
       </div>
 
       <Sheet open={target !== null} onOpenChange={(open) => !open && setTarget(null)}>

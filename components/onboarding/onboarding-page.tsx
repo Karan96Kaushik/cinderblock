@@ -50,7 +50,6 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
   const [answers, setAnswers] = useState<OnboardingAnswers>(() => defaultAnswers())
   const [bcaHints, setBcaHints] = useState(() => getBcaParseState().hints)
   const [reviewPhase, setReviewPhase] = useState<ReviewPhase>({ kind: 'reviewing' })
-  const [finalPlan, setFinalPlan] = useState<ProgramDocument | null>(null)
 
   /** Answers the athlete has committed (pressed Next on), with the value last sent to the coach. */
   const committed = useRef<Partial<OnboardingAnswers>>({})
@@ -147,34 +146,27 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
     [answers, bcaHints, user?.id],
   )
 
+  /** Pro review of the finished draft. Nothing is saved until the athlete chooses to start. */
   const finish = useCallback(async () => {
     setPhase('review')
     setReviewPhase({ kind: 'reviewing' })
     const outcome = await coach.review({ ...committed.current }, bcaHints ?? null)
-    setFinalPlan(outcome.plan)
-    try {
-      await save(outcome.plan)
-      Haptic.success()
-      setReviewPhase({
-        kind: 'done',
-        headline: outcome.headline,
-        changes: outcome.changes,
-        reviewed: outcome.reviewed,
-      })
-    } catch (err) {
-      setReviewPhase({
-        kind: 'error',
-        message: err instanceof Error ? err.message : 'Something went wrong while saving.',
-      })
-    }
-  }, [bcaHints, coach, save])
+    Haptic.success()
+    setReviewPhase({
+      kind: 'reviewed',
+      headline: outcome.headline,
+      changes: outcome.changes,
+      reviewed: outcome.reviewed,
+    })
+  }, [bcaHints, coach])
 
-  const retrySave = async () => {
-    const plan = finalPlan ?? coach.plan
+  /** Save the plan (with any hand edits) and head into the app. */
+  const saveAndStart = async () => {
+    setPhase('review')
     try {
-      await save(plan)
+      await save(coach.plan)
       Haptic.success()
-      setReviewPhase({ kind: 'done', headline: 'Your plan is saved.', changes: [], reviewed: false })
+      onDone()
     } catch (err) {
       setReviewPhase({
         kind: 'error',
@@ -190,7 +182,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
       setStepIndex((i) => i + 1)
       return
     }
-    setPhase('exercises')
+    void finish()
   }
 
   const goPrev = () => {
@@ -236,7 +228,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
                     Next <ArrowRight className="h-4 w-4 ml-1" />
                   </>
                 ) : (
-                  'Next: tweak exercises'
+                  'Finish & review plan'
                 )}
               </Button>
             </div>
@@ -246,9 +238,10 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
         {reviewing && (
           <CoachReviewPanel
             phase={reviewPhase}
-            plan={finalPlan ?? coach.plan}
-            onStart={onDone}
-            onRetrySave={() => void retrySave()}
+            plan={coach.plan}
+            onStart={() => void saveAndStart()}
+            onCustomise={() => setPhase('exercises')}
+            onRetrySave={() => void saveAndStart()}
           />
         )}
 
@@ -256,20 +249,17 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
           <ExerciseEditStep
             plan={coach.plan}
             edits={coach.edits}
-            busy={coach.activity.kind !== 'idle'}
             onEdits={coach.setEdits}
-            onBack={() => setPhase('questions')}
-            onContinue={() => void finish()}
+            onBack={() => setPhase('review')}
+            onContinue={() => void saveAndStart()}
           />
         )}
 
-        {(phase === 'questions' || phase === 'exercises') && (
-          <CoachStatus activity={coach.activity} latest={latestUpdate} />
-        )}
+        {phase === 'questions' && <CoachStatus activity={coach.activity} latest={latestUpdate} />}
 
         {phase !== 'exercises' && (
           <PlanDraftPreview
-            plan={finalPlan ?? coach.plan}
+            plan={coach.plan}
             changedKeys={coach.changedKeys}
             weekChanged={coach.weekChanged}
             busy={coach.activity.kind !== 'idle'}

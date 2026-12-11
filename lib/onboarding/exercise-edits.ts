@@ -11,25 +11,9 @@ export type ExerciseEdit =
   | { kind: 'remove'; name: string }
   | { kind: 'replace'; from: string; to: ProgramExercise }
 
-/** Compact form sent to the coach so it never reintroduces what the athlete rejected. */
-export type ExerciseEditsSummary = {
-  removed: string[]
-  replaced: Array<{ from: string; to: string }>
-}
-
 export type EquipmentFilter = 'all' | 'dumbbell' | 'machine' | 'barbell' | 'bodyweight'
 
 const norm = (name: string) => name.trim().toLowerCase()
-
-export function summariseEdits(edits: ExerciseEdit[]): ExerciseEditsSummary {
-  const removed: string[] = []
-  const replaced: Array<{ from: string; to: string }> = []
-  for (const edit of edits) {
-    if (edit.kind === 'remove') removed.push(edit.name)
-    else replaced.push({ from: edit.from, to: edit.to.name })
-  }
-  return { removed, replaced }
-}
 
 /** Names the athlete has rejected, lower-cased. */
 export function rejectedNames(edits: ExerciseEdit[]): Set<string> {

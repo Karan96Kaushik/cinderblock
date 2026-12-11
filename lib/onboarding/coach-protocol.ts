@@ -9,7 +9,6 @@
 import { coachPatchSchema, PATCH_RULES } from './coach-patch'
 import type { ProgramDocument } from '../program-json/types'
 import type { BcaHints, OnboardingAnswers } from './types'
-import type { ExerciseEditsSummary } from './exercise-edits'
 
 export type OnboardingCoachStage = 'revise' | 'review'
 
@@ -22,8 +21,6 @@ export type OnboardingCoachRequest = {
   /** The answer that triggered this revision (revise stage). */
   lastAnswered?: OnboardingAnswerKey | 'bca' | null
   bca?: BcaHints | null
-  /** Exercises the athlete removed or replaced by hand. Never bring them back. */
-  exerciseEdits?: ExerciseEditsSummary | null
   plan: ProgramDocument
 }
 
@@ -147,21 +144,11 @@ export function describeBca(bca?: BcaHints | null): string {
   return lines.length ? `Body scan:\n${lines.join('\n')}` : ''
 }
 
-export function describeExerciseEdits(edits?: ExerciseEditsSummary | null): string {
-  if (!edits || (!edits.removed.length && !edits.replaced.length)) return ''
-  const lines: string[] = []
-  for (const name of edits.removed) lines.push(`- Removed: ${name}`)
-  for (const item of edits.replaced) lines.push(`- Replaced ${item.from} with ${item.to}`)
-  return `The athlete edited exercises by hand (they dislike them or lack the equipment). Keep these edits exactly. Never reintroduce a removed or replaced exercise, and do not swap their chosen replacements. If an edit leaves a muscle group under-trained, cover it with a different exercise:\n${lines.join('\n')}`
-}
-
 export function buildOnboardingCoachPrompt(request: OnboardingCoachRequest): string {
   const parts: string[] = []
   parts.push(`Athlete answers so far:\n${describeAnswers(request.answers)}`)
   const bca = describeBca(request.bca)
   if (bca) parts.push(bca)
-  const edits = describeExerciseEdits(request.exerciseEdits)
-  if (edits) parts.push(edits)
   if (request.stage === 'revise' && request.lastAnswered) {
     const label =
       request.lastAnswered === 'bca' ? 'Body scan' : ANSWER_LABELS[request.lastAnswered] ?? request.lastAnswered

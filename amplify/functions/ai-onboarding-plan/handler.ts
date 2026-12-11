@@ -68,29 +68,6 @@ function cleanList(values: unknown, max: number): string[] {
     .slice(0, max)
 }
 
-function cleanNames(values: unknown, max: number): string[] {
-  if (!Array.isArray(values)) return []
-  return values
-    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-    .map((v) => v.trim().slice(0, 80))
-    .slice(0, max)
-}
-
-function cleanEdits(value: unknown): OnboardingCoachRequest['exerciseEdits'] {
-  if (!value || typeof value !== 'object') return null
-  const raw = value as { removed?: unknown; replaced?: unknown }
-  const replaced = Array.isArray(raw.replaced)
-    ? raw.replaced
-        .filter((r): r is { from: string; to: string } =>
-          Boolean(r) && typeof (r as { from?: unknown }).from === 'string' && typeof (r as { to?: unknown }).to === 'string',
-        )
-        .map((r) => ({ from: r.from.trim().slice(0, 80), to: r.to.trim().slice(0, 80) }))
-        .slice(0, 30)
-    : []
-  const removed = cleanNames(raw.removed, 30)
-  return removed.length || replaced.length ? { removed, replaced } : null
-}
-
 async function runCoach(
   request: OnboardingCoachRequest,
   model: string,
@@ -164,7 +141,6 @@ export const handler = async (
       answers: body?.answers && typeof body.answers === 'object' ? body.answers : {},
       lastAnswered: body?.lastAnswered ?? null,
       bca: body?.bca && typeof body.bca === 'object' ? body.bca : null,
-      exerciseEdits: cleanEdits(body?.exerciseEdits),
       plan: current.data,
     }
     const model = modelFor(stage)

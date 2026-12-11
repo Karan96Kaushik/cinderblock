@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validateProgramDocument } from '@/lib/program-json'
 import { buildStarterPlan } from './starter-plan'
-import { buildOnboardingCoachPrompt } from './coach-protocol'
 import {
   applyExerciseEdits,
   catalogueToProgramExercise,
@@ -9,7 +8,6 @@ import {
   occurrences,
   removalEmptiesWorkout,
   replacementOptions,
-  summariseEdits,
   type ExerciseEdit,
 } from './exercise-edits'
 
@@ -68,18 +66,4 @@ describe('exercise edits', () => {
     expect(custom.muscles).toEqual(target.muscles)
   })
 
-  it('tells the coach what the athlete rejected', () => {
-    const edits: ExerciseEdit[] = [
-      { kind: 'remove', name: 'Lat Pulldown' },
-      { kind: 'replace', from: 'Leg Press', to: customExercise('Goblet Squat', target) },
-    ]
-    const prompt = buildOnboardingCoachPrompt({
-      stage: 'review',
-      answers: {},
-      exerciseEdits: summariseEdits(edits),
-      plan: program,
-    })
-    expect(prompt).toContain('Removed: Lat Pulldown')
-    expect(prompt).toContain('Replaced Leg Press with Goblet Squat')
-  })
 })

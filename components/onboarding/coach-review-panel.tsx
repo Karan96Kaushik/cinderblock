@@ -36,13 +36,16 @@ function elapsedLabel(elapsed: number): string {
 export type ReviewPhase =
   | { kind: 'reviewing' }
   | { kind: 'saving' }
-  | { kind: 'done'; headline: string; changes: string[]; reviewed: boolean }
+  | { kind: 'reviewed'; headline: string; changes: string[]; reviewed: boolean }
   | { kind: 'error'; message: string }
 
 type CoachReviewPanelProps = {
   phase: ReviewPhase
   plan: ProgramDocument
+  /** Save the plan as it is and go. */
   onStart: () => void
+  /** Open the replace / remove step. */
+  onCustomise: () => void
   onRetrySave: () => void
 }
 
@@ -51,7 +54,7 @@ function trainingDayCount(plan: ProgramDocument): number {
 }
 
 /** Keeps the athlete engaged while the Pro model reviews, then shows what it changed. */
-export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachReviewPanelProps) {
+export function CoachReviewPanel({ phase, plan, onStart, onCustomise, onRetrySave }: CoachReviewPanelProps) {
   const working = phase.kind === 'reviewing' || phase.kind === 'saving'
   const [stepIndex, setStepIndex] = useState(0)
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * TIPS.length))
@@ -78,13 +81,13 @@ export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachRev
   return (
     <div className="rounded-lg border border-border p-4 space-y-4 bg-card/40" aria-live="polite">
       <div className="flex items-center gap-2">
-        {phase.kind === 'done' ? (
+        {phase.kind === 'reviewed' ? (
           <ShieldCheck className="h-5 w-5 text-neon-orange" />
         ) : (
           <Sparkles className="h-5 w-5 text-neon-orange" />
         )}
         <h3 className="font-semibold">
-          {phase.kind === 'done'
+          {phase.kind === 'reviewed'
             ? phase.reviewed
               ? 'Head coach approved your plan'
               : 'Your plan is ready'
@@ -153,7 +156,7 @@ export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachRev
         </>
       ) : null}
 
-      {phase.kind === 'done' ? (
+      {phase.kind === 'reviewed' ? (
         <div className="space-y-3">
           <p className="text-sm">{phase.headline}</p>
           {phase.changes.length > 0 ? (
@@ -166,9 +169,17 @@ export function CoachReviewPanel({ phase, plan, onStart, onRetrySave }: CoachRev
               ))}
             </ul>
           ) : null}
-          <Button className="w-full" onClick={onStart}>
-            Start training
-          </Button>
+          <p className="text-xs text-muted-foreground">
+            Not keen on an exercise, or missing the kit for one? You can replace or remove it next.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="flex-1" onClick={onStart}>
+              Start training
+            </Button>
+            <Button className="flex-1" variant="outline" onClick={onCustomise}>
+              Replace or remove exercises
+            </Button>
+          </div>
         </div>
       ) : null}
 

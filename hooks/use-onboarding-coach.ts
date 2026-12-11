@@ -6,7 +6,6 @@ import {
 } from '@/lib/amplify/ai-functions'
 import {
   applyExerciseEdits,
-  summariseEdits,
   type ExerciseEdit,
   buildRulesPlan,
   buildStarterPlan,
@@ -73,7 +72,6 @@ export function useOnboardingCoach() {
   const planRef = useRef(plan)
   /** Latest plan from the coach, before the athlete's hand edits are laid over it. */
   const baseRef = useRef(plan)
-  const editsRef = useRef<ExerciseEdit[]>([])
   const [edits, setEditsState] = useState<ExerciseEdit[]>([])
   const inFlight = useRef(false)
   const pending = useRef<ReviseArgs | null>(null)
@@ -91,10 +89,8 @@ export function useOnboardingCoach() {
   }, [])
 
   const applyPlan = useCallback(
-    (incoming: ProgramDocument, update: Omit<CoachUpdate, 'id'>, opts?: { keepBase?: boolean }) => {
-      if (!opts?.keepBase) baseRef.current = incoming
-      // Hand edits always win over what the coach returns.
-      const next = applyExerciseEdits(incoming, editsRef.current)
+    (next: ProgramDocument, update: Omit<CoachUpdate, 'id'>, opts?: { keepBase?: boolean }) => {
+      if (!opts?.keepBase) baseRef.current = next
       const prev = planRef.current
       planRef.current = next
       if (!mounted.current) return
@@ -139,7 +135,6 @@ export function useOnboardingCoach() {
               answers: args.answers,
               lastAnswered: args.trigger,
               bca: args.bca,
-              exerciseEdits: summariseEdits(editsRef.current),
               plan: planRef.current,
             },
             { signal: controller.signal },
@@ -189,12 +184,15 @@ export function useOnboardingCoach() {
     [run],
   )
 
-  /** Replace the athlete's hand edits (remove / replace) and re-lay them over the coach's plan. */
+  /** Replace the athlete's hand edits (remove / replace), laid over the reviewed plan. Undo works from the base. */
   const setEdits = useCallback(
     (next: ExerciseEdit[], headline: string) => {
-      editsRef.current = next
       setEditsState(next)
-      applyPlan(baseRef.current, { source: 'edit', headline, changes: [] }, { keepBase: true })
+      applyPlan(
+        applyExerciseEdits(baseRef.current, next),
+        { source: 'edit', headline, changes: [] },
+        { keepBase: true },
+      )
     },
     [applyPlan],
   )
@@ -222,13 +220,7 @@ export function useOnboardingCoach() {
         const controller = new AbortController()
         abortRef.current = controller
         const result = await requestOnboardingCoach(
-          {
-            stage: 'review',
-            answers,
-            bca,
-            exerciseEdits: summariseEdits(editsRef.current),
-            plan: planRef.current,
-          },
+          { stage: 'review', answers, bca, plan: planRef.current },
           { signal: controller.signal },
         )
         if (!result.ok) {
