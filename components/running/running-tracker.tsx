@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Haptic } from '@/lib/haptics'
 import { usePreventPullToRefresh } from '@/hooks/use-prevent-pull-to-refresh'
@@ -101,10 +101,12 @@ export function RunningTracker({ onBack }: RunningTrackerProps) {
           <button
             onClick={onBack}
             data-haptic="light"
-            className="flex items-center gap-1.5 text-muted-foreground hover:text-neon-orange transition-colors min-h-[44px] px-1"
+            aria-label="Back"
+            className="flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <ChevronLeft className="w-4 h-4" />
-            <span className="font-mono text-xs">← CINDERBLOCK</span>
+            <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
+              <polygon points="9,0 9,10 0,5" />
+            </svg>
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             RUNNING

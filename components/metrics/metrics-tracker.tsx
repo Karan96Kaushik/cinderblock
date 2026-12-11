@@ -156,9 +156,12 @@ export function MetricsTracker({ onBack }: MetricsTrackerProps) {
           <button
             onClick={onBack}
             data-haptic="light"
-            className="flex items-center gap-1.5 text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
+            aria-label="Back"
+            className="flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <span className="font-mono text-xs">← CINDERBLOCK</span>
+            <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
+              <polygon points="9,0 9,10 0,5" />
+            </svg>
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             BODY METRICS
