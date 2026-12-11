@@ -251,6 +251,8 @@ export function useOnboardingCoach() {
   )
 
   return {
+    /** Answers the starter plan was built from, so the first question starts on a matching choice. */
+    baseline: starter.baseline,
     plan,
     changedKeys,
     weekChanged,

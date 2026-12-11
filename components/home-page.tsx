@@ -583,9 +583,8 @@ export function HomePage({
 
           <div className="relative overflow-hidden rounded-[1.75rem] min-h-56">
             <img src="/images/home_hero.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" />
             <div className="relative flex flex-col justify-end min-h-56 p-5">
-              <p className="text-sm text-white/80">{program.name}</p>
               <p className="text-3xl font-bold text-white leading-tight">Small steps.</p>
               <p className="text-3xl font-bold text-primary leading-tight">Big results.</p>
               <p className="text-sm text-white/90 mt-2">{todayPlan || 'Show up. Log the work.'}</p>

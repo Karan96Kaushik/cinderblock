@@ -11,7 +11,6 @@ import { reportSyncFailure } from '@/lib/sync-status'
 import { useAuth } from '@/hooks/use-auth'
 import { useOnboardingCoach, type CoachTrigger } from '@/hooks/use-onboarding-coach'
 import {
-  defaultAnswers,
   getBcaParseState,
   markOnboardingComplete,
   mergeBcaIntoAnswers,
@@ -47,7 +46,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
   const coach = useOnboardingCoach()
   const [phase, setPhase] = useState<Phase>('bca')
   const [stepIndex, setStepIndex] = useState(0)
-  const [answers, setAnswers] = useState<OnboardingAnswers>(() => defaultAnswers())
+  const [answers, setAnswers] = useState<OnboardingAnswers>(() => ({ ...coach.baseline }))
   const [bcaHints, setBcaHints] = useState(() => getBcaParseState().hints)
   const [reviewPhase, setReviewPhase] = useState<ReviewPhase>({ kind: 'reviewing' })
 
@@ -218,7 +217,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
               <span>{Math.round(((stepIndex + 1) / questions.length) * 100)}%</span>
             </div>
             <QuestionStep question={currentQuestion} answers={answers} onChange={setAnswer} />
-            <div className="flex gap-2">
+            <div className="flex gap-2 pt-2">
               <Button variant="outline" onClick={goPrev}>
                 <ArrowLeft className="h-4 w-4 mr-1" /> Back
               </Button>

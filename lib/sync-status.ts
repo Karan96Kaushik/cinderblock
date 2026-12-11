@@ -25,7 +25,7 @@ export function friendlySyncMessage(err: unknown, fallback = 'Try again in a mom
   if (/no training logs found/.test(lower)) return 'No logs found on that device.'
 
   if (/permission denied|42501|row-level security|policy/.test(lower)) {
-    return 'This account cannot update that yet.'
+    return 'Cloud sync is not enabled for this account yet.'
   }
   if (/jwt|invalid token|refresh token|session missing|not authenticated|unauthorized|\b401\b/.test(lower)) {
     return 'Sign in again to sync.'

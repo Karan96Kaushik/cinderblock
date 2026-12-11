@@ -48,7 +48,7 @@ export function SettingsRow({
           {label}
         </span>
         {hint && (
-          <span className="block font-mono text-[10px] text-muted-foreground truncate">{hint}</span>
+          <span className="block font-mono text-[10px] text-muted-foreground break-words">{hint}</span>
         )}
       </span>
       {value && (

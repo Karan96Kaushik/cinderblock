@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Check, Repeat, Trash2, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Repeat, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -124,7 +124,7 @@ export function ExerciseEditStep({ plan, edits, onEdits, onBack, onContinue }: E
                         {exercise.muscles.slice(0, 2).join(' · ') || 'Exercise'}
                         {days > 1 ? ` · ${days} days` : ''}
                       </p>
-                      <p className="truncate text-sm font-semibold">{exercise.name}</p>
+                      <p className="text-sm font-semibold leading-tight break-words">{exercise.name}</p>
                       <p className="text-xs text-muted-foreground font-mono">
                         {exercise.sets} × {exercise.reps ?? exercise.duration ?? '—'}
                       </p>
@@ -133,15 +133,18 @@ export function ExerciseEditStep({ plan, edits, onEdits, onBack, onContinue }: E
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="shrink-0"
                       aria-label={`Replace ${exercise.name}`}
                       onClick={() => setTarget(exercise)}
                     >
-                      <Repeat className="mr-1 h-3.5 w-3.5" /> Replace
+                      <Repeat className="h-3.5 w-3.5 sm:mr-1" />
+                      <span className="hidden sm:inline">Replace</span>
                     </Button>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
+                      className="shrink-0"
                       disabled={blocked}
                       title={blocked ? 'A workout needs at least one exercise' : undefined}
                       aria-label={`Remove ${exercise.name}`}
@@ -224,12 +227,12 @@ export function ExerciseEditStep({ plan, edits, onEdits, onBack, onContinue }: E
                     >
                       <ExerciseThumb name={option.name} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{option.name}</span>
+                        <span className="block text-sm font-semibold leading-tight break-words">{option.name}</span>
                         <span className="block truncate text-xs font-mono text-muted-foreground">
                           {option.muscles.slice(0, 2).join(' · ')} · {option.equipment.join(', ')}
                         </span>
                       </span>
-                      <Check className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     </button>
                   </li>
                 ))}

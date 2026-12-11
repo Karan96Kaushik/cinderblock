@@ -74,7 +74,8 @@ export function AccountSection() {
       )}
       <SettingsRow
         label="Sync"
-        value={status}
+        value={status.split(' · ')[0]}
+        hint={status.includes(' · ') ? status.split(' · ').slice(1).join(' · ') : undefined}
         onClick={isAuthenticated && isCloudEnabled ? retry : undefined}
       />
       {isAuthenticated && (
