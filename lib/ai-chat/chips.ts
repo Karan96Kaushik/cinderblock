@@ -1,0 +1,55 @@
+/**
+ * Coach reply chips. A chip either sends its label as the next message, or runs a
+ * local action (save, revert, view plan) straight away without another model call.
+ * Relative imports only: this file is bundled into the ai-chat Lambda.
+ */
+
+export const COACH_CHIP_ACTIONS = ['send', 'save', 'revert', 'view_plan'] as const
+export type CoachChipAction = (typeof COACH_CHIP_ACTIONS)[number]
+
+export type CoachChip = {
+  label: string
+  action: CoachChipAction
+}
+
+const MAX_CHIPS = 4
+const MAX_LABEL = 40
+
+/** Infers the action for a plain-text chip (older Lambdas, or a model that skips the field). */
+export function inferChipAction(label: string): CoachChipAction {
+  const text = label.trim().toLowerCase()
+  if (/^save\b/.test(text)) return 'save'
+  if (/^(revert|undo)\b/.test(text)) return 'revert'
+  if (/^(view|show|see|open)\b.*\b(plan|draft|program)\b/.test(text)) return 'view_plan'
+  return 'send'
+}
+
+function isAction(value: unknown): value is CoachChipAction {
+  return typeof value === 'string' && (COACH_CHIP_ACTIONS as readonly string[]).includes(value)
+}
+
+/** Accepts strings or {label, action} objects and returns clean, de-duplicated chips. */
+export function normalizeChips(raw: unknown): CoachChip[] {
+  if (!Array.isArray(raw)) return []
+  const out: CoachChip[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    let label = ''
+    let action: CoachChipAction | null = null
+    if (typeof item === 'string') {
+      label = item
+    } else if (item && typeof item === 'object') {
+      const row = item as { label?: unknown; action?: unknown }
+      label = typeof row.label === 'string' ? row.label : ''
+      action = isAction(row.action) ? row.action : null
+    }
+    label = label.trim().slice(0, MAX_LABEL)
+    if (!label) continue
+    const key = label.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ label, action: action ?? inferChipAction(label) })
+    if (out.length >= MAX_CHIPS) break
+  }
+  return out
+}

@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronLeft, FileText, Loader2, Save, Send, Sparkles, Undo2, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useActiveProgram } from '@/hooks/use-active-program'
 import { useWorkoutAIChat, type AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
-import type { AiChatMode } from '@/lib/ai-chat'
+import {
+  buildContextStarters,
+  buildStarters,
+  contextTitle,
+  parseCoachEntryContext,
+  type AiChatMode,
+  type CoachChip,
+} from '@/lib/ai-chat'
 import { showsDock } from '@/components/bottom-dock'
 import { CyberGrid } from '@/components/cyber-grid'
 import { CoachAssistantBubble } from '@/components/gym/ai-chat/coach-assistant-bubble'
+import { ChatStarters } from '@/components/gym/ai-chat/chat-starters'
 import { programToPlaintext } from '@/lib/ai-chat'
 import { paths } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -22,7 +30,8 @@ type AiChatPageProps = {
 
 type BubbleProps = {
   message: AiChatUiMessage
-  onChipSelect?: (chip: string) => void
+  onChipSelect?: (chip: CoachChip) => void
+  isChipAvailable?: (chip: CoachChip) => boolean
   onClarificationSelect?: (option: string) => void
   onAcceptChange?: (cardId: string) => void
   onUndoChange?: (cardId: string) => void
@@ -31,6 +40,7 @@ type BubbleProps = {
 function Bubble({
   message,
   onChipSelect,
+  isChipAvailable,
   onClarificationSelect,
   onAcceptChange,
   onUndoChange,
@@ -62,6 +72,7 @@ function Bubble({
           <CoachAssistantBubble
             message={message}
             onChipSelect={onChipSelect}
+            isChipAvailable={isChipAvailable}
             onClarificationSelect={onClarificationSelect}
             onAcceptChange={onAcceptChange}
             onUndoChange={onUndoChange}
@@ -73,7 +84,7 @@ function Bubble({
 }
 
 export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPageProps) {
-  const { pathname } = useLocation()
+  const { pathname, state: routeState } = useLocation()
   // The bottom dock is fixed over the page, so the composer must sit above it.
   const dockVisible = showsDock(pathname)
   const { user, isAuthenticated, isSupabaseEnabled, isLoading } = useAuth()
@@ -92,6 +103,17 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
     currentProgram: program,
     userId: user?.id ?? null,
   })
+
+  // Prebuilt starters: grouped cards for an empty chat, plus a strip for the screen
+  // the chat was opened from (an exercise, or a finished workout).
+  const starters = useMemo(() => buildStarters(program), [program])
+  const entryContext = useMemo(() => parseCoachEntryContext(routeState), [routeState])
+  const contextStarters = useMemo(
+    () => (entryContext ? buildContextStarters(entryContext) : []),
+    [entryContext],
+  )
+  const [contextDismissed, setContextDismissed] = useState(false)
+  const showContextStarters = Boolean(entryContext) && !contextDismissed
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -138,6 +160,26 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
     if (!sent) {
       setInput((current) => current || value)
     }
+  }
+
+  function sendStarter(message: string) {
+    setContextDismissed(true)
+    void handleSendWithText(message)
+  }
+
+  /** Action chips run locally; only "send" chips go back to the coach. */
+  function handleChip(chip: CoachChip) {
+    if (chip.action === 'save') void handleSave()
+    else if (chip.action === 'revert') chat.revertLastChanges()
+    else if (chip.action === 'view_plan') openPlanPreview()
+    else void handleSendWithText(chip.label)
+  }
+
+  function isChipAvailable(chip: CoachChip): boolean {
+    if (chip.action === 'save') return showSave && !saveSuccess
+    if (chip.action === 'revert') return showRevert
+    if (chip.action === 'view_plan') return showViewPlan
+    return true
   }
 
   async function handleSend() {
@@ -235,23 +277,21 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
           )}
 
           {chat.messages.length === 0 && (
-            <div className="home-surface border border-border rounded-lg p-4">
-              <p className="font-sans text-sm text-foreground mb-1">
-                Ask about your current plan, or say what you want to change — form, progressions,
-                swaps, a full redesign, whatever.
-              </p>
-              <p className="font-mono text-xs text-muted-foreground leading-relaxed">
-                Replies are short with tappable chips. Plan edits show as cards you can undo. Save
-                when the draft looks right.
-              </p>
-            </div>
+            <ChatStarters
+              variant="grid"
+              title="What do you want to work on? Tap one, or type your own below."
+              starters={starters}
+              disabled={chat.isStreaming || !chat.configured}
+              onSend={sendStarter}
+            />
           )}
 
           {chat.messages.map((message) => (
             <Bubble
               key={message.id}
               message={message}
-              onChipSelect={(chip) => void handleSendWithText(chip)}
+              onChipSelect={handleChip}
+              isChipAvailable={isChipAvailable}
               onClarificationSelect={(option) => void handleSendWithText(option)}
               onAcceptChange={(cardId) => chat.acceptChangeCard(message.id, cardId)}
               onUndoChange={(cardId) => chat.undoChangeCard(message.id, cardId)}
@@ -306,6 +346,18 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
           dockVisible ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-[env(safe-area-inset-bottom)]',
         )}
       >
+        {showContextStarters && entryContext && (
+          <div className="max-w-2xl mx-auto px-4">
+            <ChatStarters
+              variant="strip"
+              title={contextTitle(entryContext)}
+              starters={contextStarters}
+              disabled={chat.isStreaming || chat.isSaving}
+              onSend={sendStarter}
+              onDismiss={() => setContextDismissed(true)}
+            />
+          </div>
+        )}
         {showAnyPrompt && (
           <div
             className="max-w-2xl mx-auto px-4 pt-3 flex items-center gap-2 overflow-x-auto scrollbar-none"
@@ -395,7 +447,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
             </button>
           )}
         </div>
-        <p className="max-w-2xl mx-auto px-4 pb-2 font-mono text-[10px] text-muted-foreground">
+        <p className="max-w-2xl mx-auto px-4 pb-2 font-mono text-[10px] text-muted-foreground [@media(pointer:coarse)]:hidden">
           Enter to send · Shift+Enter for new line
         </p>
       </footer>

@@ -22,7 +22,11 @@ Rules:
   - remove: exercise name.
   - schedule: day (day1–day7) + scheduleWorkout (workout name or Rest).
 - Do not restate the full program. Only list discrete ops.
-- chips: 2–4 short suggested next messages (e.g. "Save plan", "Swap bench press").
+- chips: 2–4 short next steps, each {label, action}. Labels are at most 4 words, sentence case, written as the user would say them (e.g. "Swap bench press", "Make it shorter").
+  - action "send" for anything that needs your reply.
+  - action "save" (label "Save plan") only after you changed the plan this turn or earlier.
+  - action "view_plan" (label "View plan") when the user may want to review the changes.
+  - action "revert" (label "Undo that") only right after you changed the plan.
 - needsClarification: only when you truly cannot proceed; give a short question and 2–6 tappable options.
 - runningSummary: one paragraph of durable user constraints (optional if unchanged).
 

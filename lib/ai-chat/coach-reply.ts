@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COACH_CHIP_ACTIONS, normalizeChips } from './chips'
 
 export const COACH_SAY_MAX = 240
 
@@ -30,7 +31,9 @@ export const coachReplySchema = z.object({
   detail: z.string().optional(),
   runningSummary: z.string().optional(),
   changes: z.array(planChangeOpSchema),
-  chips: z.array(z.string().min(1)).max(4),
+  chips: z
+    .array(z.object({ label: z.string().min(1), action: z.enum(COACH_CHIP_ACTIONS) }))
+    .max(4),
   needsClarification: coachClarificationSchema.optional(),
 })
 
@@ -109,8 +112,17 @@ export const coachReplyJsonSchema = {
     },
     chips: {
       type: 'array',
-      items: { type: 'string' },
-      description: '2–4 short next-action suggestions.',
+      description:
+        '2–4 short next-step suggestions. action "send" sends the label as the next user message; "save", "revert" and "view_plan" run that app action directly.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          label: { type: 'string', description: 'At most 4 words, sentence case.' },
+          action: { type: 'string', enum: [...COACH_CHIP_ACTIONS] },
+        },
+        required: ['label', 'action'],
+      },
     },
     needsClarification: {
       type: ['object', 'null'],
@@ -156,7 +168,7 @@ export function normalizeCoachReplyDraft(raw: Record<string, unknown>): unknown 
     detail: raw.detail === null ? undefined : raw.detail,
     runningSummary: raw.runningSummary === null ? undefined : raw.runningSummary,
     changes,
-    chips: Array.isArray(raw.chips) ? raw.chips : [],
+    chips: normalizeChips(raw.chips),
     needsClarification: clarification,
   }
 }

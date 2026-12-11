@@ -80,6 +80,9 @@ function OptionalLoginRedirect() {
 
 function AiChatRoute() {
   const navigate = useNavigate()
+  const location = useLocation()
+  // Opened from a workout: Back returns there instead of home, so the session continues.
+  const openedFromScreen = Boolean((location.state as { coach?: unknown } | null)?.coach)
   // All AI capabilities (create, edit, discuss) now live under one "Discuss with AI" flow,
   // so any legacy /ai-chat/:mode deep link resolves to the same experience.
   const mode: AiChatModeParam = 'discuss'
@@ -87,7 +90,7 @@ function AiChatRoute() {
   return (
     <AiChatPage
       mode={mode}
-      onBack={() => navigate(paths.home())}
+      onBack={() => (openedFromScreen ? navigate(-1) : navigate(paths.home()))}
       onSaved={() => navigate(paths.home())}
       onRequestLogin={() => navigate(paths.login())}
     />

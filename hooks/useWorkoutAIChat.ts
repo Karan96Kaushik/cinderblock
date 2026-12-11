@@ -5,11 +5,13 @@ import {
   applyPlanChangeOps,
   checkOpsScope,
   foldOverflowIntoSummary,
+  normalizeChips,
   planChangeCardsFromOps,
   programToCoachContext,
   trimRecentTurns,
   type AiChatMode,
   type ChatTurn,
+  type CoachChip,
   type PlanChangeCard,
 } from '@/lib/ai-chat'
 import {
@@ -47,7 +49,7 @@ export type AiChatUiMessage = {
   streaming?: boolean
   detail?: string
   changeCards?: PlanChangeCard[]
-  chips?: string[]
+  chips?: CoachChip[]
   clarification?: { question: string; options: string[] }
 }
 
@@ -358,7 +360,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
               detail: reply.detail,
               changeCards:
                 scope.ok && reply.changes.length > 0 ? changeCards : undefined,
-              chips: reply.chips,
+              chips: normalizeChips(reply.chips),
               clarification: reply.needsClarification,
             }
           }

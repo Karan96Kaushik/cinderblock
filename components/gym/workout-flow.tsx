@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { format } from 'date-fns'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
+import { coachNavState, type CoachEntryContext } from '@/lib/ai-chat'
+import { paths } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { Sound } from '@/lib/sounds'
 import { usePreventPullToRefresh } from '@/hooks/use-prevent-pull-to-refresh'
@@ -57,6 +60,9 @@ export function WorkoutFlow({
   const { settings } = useSettings()
   const restTimer = useRestTimer(date)
   const workout = isProgramWorkoutKey(workoutKey) ? getProgramWorkout(workoutKey) : undefined
+  const navigate = useNavigate()
+  const openCoach = (context: CoachEntryContext) =>
+    navigate(paths.aiChat('discuss'), { state: coachNavState(context) })
   const exercises = workout?.exercises ?? []
 
   const [currentStep, setCurrentStep] = useState<number>(() => {
@@ -479,6 +485,14 @@ export function WorkoutFlow({
                         onMarkDone={() => handleMarkDoneAt(i)}
                         onSkip={() => handleSkipAt(i)}
                         onMarkUndone={() => handleMarkUndoneAt(i)}
+                        onAskCoach={(lastSession) =>
+                          openCoach({
+                            kind: 'exercise',
+                            exercise: exercise.name,
+                            workout: workout?.name,
+                            lastSession,
+                          })
+                        }
                       />
                     </div>
 
@@ -492,6 +506,19 @@ export function WorkoutFlow({
                             {workout?.name} · {displayDate}
                             {skippedCount > 0 && ` · ${skippedCount} skipped`}
                           </div>
+                          {workout && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openCoach({ kind: 'after_workout', workout: workout.name, skipped: skippedCount })
+                              }
+                              data-haptic="selection"
+                              className="mt-4 inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-full border border-neon-orange/40 font-mono text-[11px] uppercase tracking-wider text-neon-orange hover:bg-neon-orange/10"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              Tell the coach how it went
+                            </button>
+                          )}
                         </div>
                       )}
 

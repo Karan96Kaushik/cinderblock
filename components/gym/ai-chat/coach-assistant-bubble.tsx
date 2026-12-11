@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
+import type { CoachChip } from '@/lib/ai-chat'
 import { CoachChangeCards } from '@/components/gym/ai-chat/coach-change-cards'
 import { cn } from '@/lib/utils'
 
 type CoachAssistantBubbleProps = {
   message: AiChatUiMessage
-  onChipSelect?: (chip: string) => void
+  onChipSelect?: (chip: CoachChip) => void
+  /** Hides action chips whose action cannot run right now (e.g. Save with no changes). */
+  isChipAvailable?: (chip: CoachChip) => boolean
   onClarificationSelect?: (option: string) => void
   onAcceptChange?: (cardId: string) => void
   onUndoChange?: (cardId: string) => void
@@ -15,11 +18,13 @@ type CoachAssistantBubbleProps = {
 export function CoachAssistantBubble({
   message,
   onChipSelect,
+  isChipAvailable,
   onClarificationSelect,
   onAcceptChange,
   onUndoChange,
 }: CoachAssistantBubbleProps) {
   const [detailOpen, setDetailOpen] = useState(false)
+  const chips = (message.chips ?? []).filter((chip) => isChipAvailable?.(chip) ?? true)
 
   if (message.streaming && !message.content) {
     return <span className="text-muted-foreground">Thinking…</span>
@@ -75,19 +80,22 @@ export function CoachAssistantBubble({
         </div>
       ) : null}
 
-      {message.chips && message.chips.length > 0 ? (
+      {chips.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          {message.chips.map((chip) => (
+          {chips.map((chip) => (
             <button
-              key={chip}
+              key={chip.label}
               type="button"
               onClick={() => onChipSelect?.(chip)}
+              data-haptic="selection"
               className={cn(
-                'min-h-[32px] px-3 rounded-full font-mono text-[11px] font-bold tracking-wider uppercase transition-colors',
-                'border border-neon-orange/30 text-neon-orange hover:bg-neon-orange/10',
+                'min-h-[32px] px-3 rounded-full font-sans text-xs font-medium transition-colors',
+                chip.action === 'send'
+                  ? 'border border-neon-orange/30 text-neon-orange hover:bg-neon-orange/10'
+                  : 'bg-neon-orange/15 border border-neon-orange/50 text-neon-orange hover:bg-neon-orange/25',
               )}
             >
-              {chip}
+              {chip.label}
             </button>
           ))}
         </div>

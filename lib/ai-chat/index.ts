@@ -44,3 +44,16 @@ export type { ApplyOpsResult } from './apply-plan-ops'
 export { checkOpsScope } from './scope-ops'
 export type { ScopeOpsResult } from './scope-ops'
 export { programToCoachContext } from './program-context'
+export { inferChipAction, normalizeChips, COACH_CHIP_ACTIONS } from './chips'
+export type { CoachChip, CoachChipAction } from './chips'
+export {
+  buildContextStarters,
+  buildStarters,
+  coachNavState,
+  contextTitle,
+  parseCoachEntryContext,
+  planExercises,
+  STARTER_GROUP_LABELS,
+  todaysWorkout,
+} from './starters'
+export type { CoachEntryContext, Starter, StarterGroup, StarterStep } from './starters'

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
-import { ChevronDown, ChevronUp, Check, Timer, SkipForward } from 'lucide-react'
+import { ChevronDown, ChevronUp, Check, Timer, SkipForward, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ExerciseLog, LastExerciseRecord, ProgramExercise, SetLog } from './gym-tracker'
 import { createEmptySet, formatSetSummary, hasSetLogData, isSetComplete } from './gym-tracker'
@@ -21,6 +21,8 @@ interface ExerciseStepProps {
   onMarkDone: () => void
   onSkip: () => void
   onMarkUndone: () => void
+  /** Opens the coach chat about this exercise, with the last session's sets for context. */
+  onAskCoach?: (lastSession: string | null) => void
 }
 
 function setsForExercise(log: ExerciseLog | undefined, exercise: ProgramExercise): SetLog[] {
@@ -73,6 +75,7 @@ export function ExerciseStep({
   onMarkDone,
   onSkip,
   onMarkUndone,
+  onAskCoach,
 }: ExerciseStepProps) {
   const { settings } = useSettings()
   const [notesOpen, setNotesOpen] = useState(false)
@@ -189,11 +192,22 @@ export function ExerciseStep({
           )}
         </div>
 
-        {(userVideoUrl || exercise.refVideo) && (
+        {(userVideoUrl || exercise.refVideo || onAskCoach) && (
           <div className="mt-3 flex flex-wrap gap-2">
             {userVideoUrl && <ExerciseRefVideoLink url={userVideoUrl} label="Reference" />}
             {exercise.refVideo && (
               <ExerciseRefVideoLink url={exercise.refVideo} label="Video" />
+            )}
+            {onAskCoach && (
+              <button
+                type="button"
+                onClick={() => onAskCoach(lastSessionSummary)}
+                data-haptic="selection"
+                className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-full border border-neon-orange/30 font-mono text-[11px] uppercase tracking-wider text-neon-orange hover:bg-neon-orange/10"
+              >
+                <Sparkles className="w-3 h-3" />
+                Ask coach
+              </button>
             )}
           </div>
         )}
