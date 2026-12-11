@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ChevronLeft, FileText, Loader2, Save, Send, Sparkles, Undo2, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useActiveProgram } from '@/hooks/use-active-program'
 import { useWorkoutAIChat, type AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
 import type { AiChatMode } from '@/lib/ai-chat'
+import { showsDock } from '@/components/bottom-dock'
 import { CyberGrid } from '@/components/cyber-grid'
 import { CoachAssistantBubble } from '@/components/gym/ai-chat/coach-assistant-bubble'
 import { programToPlaintext } from '@/lib/ai-chat'
@@ -71,6 +73,9 @@ function Bubble({
 }
 
 export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPageProps) {
+  const { pathname } = useLocation()
+  // The bottom dock is fixed over the page, so the composer must sit above it.
+  const dockVisible = showsDock(pathname)
   const { user, isAuthenticated, isSupabaseEnabled, isLoading } = useAuth()
   const { program } = useActiveProgram()
   const [input, setInput] = useState('')
@@ -295,7 +300,12 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
         </div>
       </main>
 
-      <footer className="relative z-10 shrink-0 border-t border-border/60 bg-background/90 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]">
+      <footer
+        className={cn(
+          'relative z-10 shrink-0 border-t border-border/60 bg-background/90 backdrop-blur-sm',
+          dockVisible ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-[env(safe-area-inset-bottom)]',
+        )}
+      >
         {showAnyPrompt && (
           <div
             className="max-w-2xl mx-auto px-4 pt-3 flex items-center gap-2 overflow-x-auto scrollbar-none"
