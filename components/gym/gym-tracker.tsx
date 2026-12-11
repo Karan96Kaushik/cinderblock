@@ -387,20 +387,17 @@ export function GymTracker({ onBack }: GymTrackerProps) {
     <div className="min-h-screen bg-background">
       {/* Top bar */}
       <div className="sticky top-0 z-50 bg-background/95 border-b border-border backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
+        <div className="max-w-2xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center px-4 py-1.5">
           <button
             onClick={onBack}
             data-haptic="light"
             aria-label="Back"
-            className="justify-self-start flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-[44px] px-1"
+            className="justify-self-start flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-9 px-1"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             {isExplore ? 'EXPLORE' : 'TRAINING'}
-          </span>
-          <span className="font-mono text-xs text-muted-foreground w-[100px] text-right">
-            {isExplore ? 'Preview' : format(new Date(selectedDate + 'T12:00:00'), 'MMM d, yyyy')}
           </span>
         </div>
       </div>

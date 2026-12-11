@@ -46,18 +46,17 @@ export function NutritionTracker({ onBack }: NutritionTrackerProps) {
   return (
     <div className="min-h-dvh bg-background pb-28">
       <div className="sticky top-0 z-50 bg-background/95 border-b border-border backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
+        <div className="max-w-2xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center px-4 py-1.5">
           <button
             type="button"
             onClick={onBack}
             data-haptic="light"
             aria-label="Back"
-            className="justify-self-start flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
+            className="justify-self-start flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-9 px-1"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">NUTRITION</span>
-          <span className="font-mono text-xs text-text-secondary w-[100px] text-right">{dayLabel}</span>
         </div>
       </div>
       <main className="max-w-lg mx-auto px-4 pt-4 space-y-6">
