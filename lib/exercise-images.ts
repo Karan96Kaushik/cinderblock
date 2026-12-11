@@ -9,7 +9,7 @@ const BASE = '/exercises/illustrations'
 const ILLUSTRATIONS: Array<{ file: string; names: string[] }> = [
   { file: 'lat-pulldown', names: ['Lat Pulldown', 'Lat Pull-Down', 'Wide Grip Lat Pulldown', 'Wide-Grip Lat Pulldown'] },
   { file: 'push-up', names: ['Push-Ups', 'Push Ups', 'Pushups'] },
-  { file: 'seated-row', names: ['Seated Row', 'Seated Cable Row', 'Cable Row'] },
+  { file: 'seated-row', names: ['Seated Row', 'Seated Cable Row', 'Cable Row', 'Row Machine'] },
   { file: 'dumbbell-bicep-curl', names: ['Dumbbell Bicep Curls', 'Dumbbell Biceps Curl', 'Dumbbell Curl', 'DB Curls'] },
   { file: 'walking-lunge', names: ['Walking Lunges', 'Dumbbell Walking Lunges'] },
   { file: 'standing-calf-raise', names: ['Standing Calf Raises', 'Calf Raises', 'Standing Calf Raise'] },

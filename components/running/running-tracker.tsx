@@ -22,7 +22,6 @@ import { ACTIVE_PLAN_EVENT } from '@/lib/supabase/cloud-sync'
 import { TRAINING_LOG_EVENT } from '@/lib/sync/events'
 import { RunningFlow } from './running-flow'
 import { RunningPlanBuilder } from './running-plan-builder'
-import { WorkoutCover } from '@/components/workout-cover'
 
 interface RunningTrackerProps {
   onBack: () => void
@@ -118,9 +117,11 @@ export function RunningTracker({ onBack }: RunningTrackerProps) {
       <div className="max-w-2xl mx-auto">
         {view === 'plan' && (
           <div className="px-4 pt-6 pb-28">
-            <div className="mb-4">
-              <WorkoutCover name="Run" alt="Run" />
-            </div>
+            <img
+              src="/images/home_hero.jpg"
+              alt=""
+              className="mb-4 h-40 w-full rounded-2xl bg-card object-cover object-[50%_40%]"
+            />
             <h1 className="font-sans text-3xl sm:text-4xl font-bold text-foreground mb-2">
               Run session
             </h1>

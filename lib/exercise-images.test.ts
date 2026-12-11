@@ -10,6 +10,7 @@ describe('exerciseIllustration', () => {
     expect(exerciseIllustration('Cable Crunch')).toBe('/exercises/illustrations/cable-crunch.jpg')
     expect(exerciseIllustration('Russian Twist')).toBe('/exercises/illustrations/russian-twist.jpg')
     expect(exerciseIllustration('Cable Row')).toBe('/exercises/illustrations/seated-row.jpg')
+    expect(exerciseIllustration('Row Machine')).toBe('/exercises/illustrations/seated-row.jpg')
   })
 
   it('does not match a different exercise', () => {
