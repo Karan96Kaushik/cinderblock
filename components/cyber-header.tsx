@@ -274,7 +274,7 @@ export function CyberHeader({
                 >
                   <AuthPanel onNavigate={close} />
                   <span className="font-mono text-[10px] text-muted-foreground/70 tracking-wider">
-                    FOUNDATION STRENGTH · v2.0.26
+                    AI TRAINING COACH · v2.0.26
                   </span>
                 </div>
               </div>

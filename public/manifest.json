@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "CINDERBLOCK Foundation Strength",
+  "name": "CINDERBLOCK AI Training Coach",
   "short_name": "CINDERBLOCK",
-  "description": "Track your 4-day strength program, log workouts, and monitor progress over time.",
+  "description": "Your AI training coach: builds and adapts your gym program, logs workouts, and tracks progress over time.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
