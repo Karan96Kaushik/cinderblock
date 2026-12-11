@@ -33,3 +33,13 @@ describe('starter plan', () => {
     expect(prompt).toContain('They just answered: Equipment')
   })
 })
+
+describe('coach skills', () => {
+  it('Flash revisions get the lite skill and the Pro review gets the full one', async () => {
+    const { ONBOARDING_REVISE_CONTEXT, ONBOARDING_REVIEW_CONTEXT } = await import('./coach-protocol')
+    const { PROGRAM_DESIGN_SKILL, PROGRAM_DESIGN_SKILL_LITE } = await import('../coach-skills/program-design')
+    expect(ONBOARDING_REVISE_CONTEXT).toContain(PROGRAM_DESIGN_SKILL_LITE)
+    expect(ONBOARDING_REVISE_CONTEXT).not.toContain(PROGRAM_DESIGN_SKILL)
+    expect(ONBOARDING_REVIEW_CONTEXT).toContain(PROGRAM_DESIGN_SKILL)
+  })
+})

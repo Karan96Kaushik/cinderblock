@@ -7,6 +7,7 @@
  * - review: a Pro model audits the finished draft once onboarding completes.
  */
 import { coachPatchSchema, PATCH_RULES } from './coach-patch'
+import { PROGRAM_DESIGN_SKILL, PROGRAM_DESIGN_SKILL_LITE } from '../coach-skills/program-design'
 import type { ProgramDocument } from '../program-json/types'
 import type { BcaHints, OnboardingAnswers } from './types'
 
@@ -81,6 +82,9 @@ After each answer you receive the current draft plan and everything answered so 
 Make the smallest set of edits that fully reflects the new answer; keep exercises that still fit so the plan feels stable.
 Unanswered fields are unknown: do not guess them, keep the draft's existing choices for them.
 Your headline speaks to the athlete in second person, British English, upbeat and specific (e.g. "Moved to an upper/lower split for your 4 days").
+
+${PROGRAM_DESIGN_SKILL_LITE}
+
 ${SHARED_RULES}
 Return only JSON matching the schema.`
 
@@ -89,6 +93,10 @@ Audit it against the athlete's full profile: weekly volume per muscle group, pus
 Fix any real problems. If the plan is already sound, return every edit field empty and say so.
 Your headline speaks to the athlete in second person, British English, and summarises the review in one sentence.
 List each fix in "changes"; leave "changes" empty when nothing needed fixing.
+Judge the plan against the skill below. Fix what breaks it; do not churn exercises that already satisfy it.
+
+${PROGRAM_DESIGN_SKILL}
+
 ${SHARED_RULES}
 Return only JSON matching the schema.`
 

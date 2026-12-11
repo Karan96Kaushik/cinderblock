@@ -83,7 +83,8 @@ async function runCoach(
     schemaName: 'onboarding_plan',
     schema: onboardingCoachSchema as unknown as Record<string, unknown>,
     client,
-    // Revisions must feel instant; the Pro review is allowed to think.
+    // Revisions must feel instant; the Pro review is allowed to think. Measured 2026-12-11 on
+    // one draft: medium was no faster than high (~65-85 s), low was ~34-47 s but added less volume.
     reasoningEffort: request.stage === 'review' ? 'high' : 'low',
     temperature: request.stage === 'review' ? 0.2 : 0.4,
   })
