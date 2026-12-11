@@ -241,6 +241,8 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
             onStart={() => void saveAndStart()}
             onCustomise={() => setPhase('exercises')}
             onRetrySave={() => void saveAndStart()}
+            requestStartedAt={coach.activity.kind === 'reviewing' ? coach.activity.startedAt : null}
+            onSkip={coach.skipReview}
           />
         )}
 

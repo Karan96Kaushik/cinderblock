@@ -46,13 +46,20 @@ export function CoachStatus({ activity, latest }: CoachStatusProps) {
   const revising = activity.kind === 'revising'
   const lines = revising ? THINKING_LINES[activity.trigger ?? 'default'] ?? THINKING_LINES.default : []
   const [lineIndex, setLineIndex] = useState(0)
+  const startedAt = activity.kind === 'revising' ? activity.startedAt : 0
+  const [elapsed, setElapsed] = useState(0)
 
   useEffect(() => {
     setLineIndex(0)
+    setElapsed(0)
     if (!revising) return
     const id = window.setInterval(() => setLineIndex((i) => i + 1), 1400)
-    return () => window.clearInterval(id)
-  }, [revising, activity.kind === 'revising' ? activity.startedAt : 0])
+    const clock = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000)
+    return () => {
+      window.clearInterval(id)
+      window.clearInterval(clock)
+    }
+  }, [revising, startedAt])
 
   return (
     <div
@@ -104,7 +111,9 @@ export function CoachStatus({ activity, latest }: CoachStatusProps) {
           </AnimatePresence>
           {revising ? (
             <p className="mt-1 text-xs font-mono text-muted-foreground">
-              Keep going, I will catch up with your answers.
+              {elapsed >= 6
+                ? `Still updating · ${elapsed}s. Keep answering, I will catch up.`
+                : 'Keep going, I will catch up with your answers.'}
             </p>
           ) : latest && latest.changes.length > 0 ? (
             <ul className="mt-2 space-y-1">

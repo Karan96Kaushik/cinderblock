@@ -19,6 +19,9 @@ import {
 
 export type CoachTrigger = OnboardingAnswerKey | 'bca'
 
+/** The Lambda times out at 120 s; give up just after so the athlete is never left waiting on nothing. */
+const REVIEW_TIMEOUT_MS = 125_000
+
 export type CoachUpdate = {
   id: number
   source: 'starter' | 'flash' | 'rules' | 'review' | 'edit'
@@ -79,6 +82,8 @@ export function useOnboardingCoach() {
   const nextId = useRef(1)
   const mounted = useRef(true)
   const abortRef = useRef<AbortController | null>(null)
+  /** Why the review was cut short, if it was. */
+  const reviewStopRef = useRef<'skipped' | 'timeout' | null>(null)
 
   useEffect(() => {
     mounted.current = true
@@ -206,49 +211,61 @@ export function useOnboardingCoach() {
   /** Pro review of the settled draft. Always resolves with a plan to save. */
   const review = useCallback(
     async (answers: Partial<OnboardingAnswers>, bca: BcaHints | null): Promise<ReviewOutcome> => {
+      reviewStopRef.current = null
+      const keepDraft = (headline: string): ReviewOutcome => ({
+        plan: planRef.current,
+        headline,
+        changes: [],
+        reviewed: false,
+      })
+      const stoppedOutcome = () =>
+        reviewStopRef.current === 'skipped'
+          ? keepDraft('You skipped the head coach review, so your plan is as drafted.')
+          : keepDraft('The review took too long, so we kept your draft. It is ready to use.')
+
       await settle()
+      if (reviewStopRef.current) return stoppedOutcome()
       if (mounted.current) setActivity({ kind: 'reviewing', startedAt: Date.now() })
+      let timer: number | undefined
       try {
         if (!isOnboardingCoachConfigured()) {
-          return {
-            plan: planRef.current,
-            headline: 'Your plan is set. The head coach review is not available yet.',
-            changes: [],
-            reviewed: false,
-          }
+          return keepDraft('Your plan is set. The head coach review is not available yet.')
         }
         const controller = new AbortController()
         abortRef.current = controller
+        timer = window.setTimeout(() => {
+          reviewStopRef.current = 'timeout'
+          controller.abort()
+        }, REVIEW_TIMEOUT_MS)
         const result = await requestOnboardingCoach(
           { stage: 'review', answers, bca, plan: planRef.current },
           { signal: controller.signal },
         )
+        if (reviewStopRef.current) return stoppedOutcome()
         if (!result.ok) {
           console.warn('Onboarding review failed; keeping draft', result.error)
-          return {
-            plan: planRef.current,
-            headline: 'The head coach could not review it just now, so we kept your draft.',
-            changes: [],
-            reviewed: false,
-          }
+          return keepDraft('The head coach could not review it just now, so we kept your draft.')
         }
         const headline = result.headline || 'Head coach review complete.'
         applyPlan(result.plan, { source: 'review', headline, changes: result.changes })
         return { plan: result.plan, headline, changes: result.changes, reviewed: true }
       } catch (err) {
+        if (reviewStopRef.current) return stoppedOutcome()
         console.warn('Onboarding review errored; keeping draft', err)
-        return {
-          plan: planRef.current,
-          headline: 'The head coach could not review it just now, so we kept your draft.',
-          changes: [],
-          reviewed: false,
-        }
+        return keepDraft('The head coach could not review it just now, so we kept your draft.')
       } finally {
+        window.clearTimeout(timer)
         if (mounted.current) setActivity({ kind: 'idle' })
       }
     },
     [applyPlan, settle],
   )
+
+  /** Stop waiting for the Pro review and keep the current draft. */
+  const skipReview = useCallback(() => {
+    reviewStopRef.current = 'skipped'
+    abortRef.current?.abort()
+  }, [])
 
   return {
     /** Answers the starter plan was built from, so the first question starts on a matching choice. */
@@ -263,5 +280,6 @@ export function useOnboardingCoach() {
     revise,
     settle,
     review,
+    skipReview,
   }
 }
