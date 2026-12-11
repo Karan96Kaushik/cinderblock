@@ -73,6 +73,17 @@ export function WorkoutCalendar({
         </div>
       </div>
 
+      {/* Primary action sits in the flow, under the header, so the bottom nav never covers it. */}
+      <div className="px-4 mb-4">
+        <button
+          onClick={onStartToday}
+          data-haptic="success"
+          className="w-full min-h-[52px] rounded-lg font-mono text-sm font-bold tracking-widest uppercase bg-neon-orange text-primary-foreground hover:opacity-90 active:opacity-75 transition-opacity neon-border-orange"
+        >
+          + START TODAY'S WORKOUT
+        </button>
+      </div>
+
       {/* Stats row */}
       {hasStats && (
         <div className="px-4 mb-4">
@@ -275,19 +286,6 @@ export function WorkoutCalendar({
               </div>
             ))}
           </div>
-        </div>
-      </div>
-
-      {/* Sticky bottom CTA */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/95 border-t border-border backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto">
-          <button
-            onClick={onStartToday}
-            data-haptic="success"
-            className="w-full min-h-[52px] rounded-lg font-mono text-sm font-bold tracking-widest uppercase bg-neon-orange text-primary-foreground hover:opacity-90 active:opacity-75 transition-opacity neon-border-orange"
-          >
-            + START TODAY'S WORKOUT
-          </button>
         </div>
       </div>
     </div>
