@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
-import { ChevronDown, ChevronUp, Plus, Trash2, Triangle, TrendingDown, TrendingUp } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronUp, Plus, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
 import { useAuth } from '@/hooks/use-auth'
@@ -152,14 +152,14 @@ export function MetricsTracker({ onBack }: MetricsTrackerProps) {
   return (
     <div className="min-h-screen bg-background">
       <div className="sticky top-0 z-50 bg-background/95 border-b border-border backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto flex items-center justify-between px-4 py-3">
+        <div className="max-w-2xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center px-4 py-3">
           <button
             onClick={onBack}
             data-haptic="light"
             aria-label="Back"
-            className="flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
+            className="justify-self-start flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <Triangle className="w-3 h-3 -rotate-90 fill-current" aria-hidden="true" />
+            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             BODY METRICS
