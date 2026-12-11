@@ -244,6 +244,24 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     persistSession(session)
   }, [session])
 
+  // The active plan can arrive after mount (e.g. a full page load starts on the default
+  // program). Follow it while the coach has no unsaved edits, so we never edit a stale plan.
+  const draftIsStale =
+    mode !== 'create' &&
+    !!currentProgram &&
+    !isLoading &&
+    !session.hasProgramChanges &&
+    JSON.stringify(session.programDraft) !== JSON.stringify(currentProgram)
+
+  useEffect(() => {
+    if (!draftIsStale || !currentProgram) return
+    baselineProgramRef.current = structuredClone(currentProgram)
+    setCheckpoint(null)
+    setSession((prev) =>
+      prev.hasProgramChanges ? prev : { ...prev, programDraft: structuredClone(currentProgram) },
+    )
+  }, [draftIsStale, currentProgram])
+
   const updateSession = useCallback((patch: Partial<AiChatSessionState>) => {
     setSession((prev) => ({ ...prev, ...patch }))
   }, [])
