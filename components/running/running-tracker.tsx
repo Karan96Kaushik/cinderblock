@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Triangle } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Haptic } from '@/lib/haptics'
 import { usePreventPullToRefresh } from '@/hooks/use-prevent-pull-to-refresh'
@@ -104,9 +104,7 @@ export function RunningTracker({ onBack }: RunningTrackerProps) {
             aria-label="Back"
             className="flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
-              <polygon points="9,0 9,10 0,5" />
-            </svg>
+            <Triangle className="w-3 h-3 -rotate-90 fill-current" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             RUNNING

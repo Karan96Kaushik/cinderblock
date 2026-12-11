@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { format, startOfWeek, endOfWeek, parseISO } from 'date-fns'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { Triangle } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import {
   getProgramWorkout,
@@ -393,9 +394,7 @@ export function GymTracker({ onBack }: GymTrackerProps) {
             aria-label="Back"
             className="flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
-              <polygon points="9,0 9,10 0,5" />
-            </svg>
+            <Triangle className="w-3 h-3 -rotate-90 fill-current" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             {isExplore ? 'EXPLORE' : 'TRAINING'}

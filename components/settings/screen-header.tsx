@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import { Triangle } from 'lucide-react'
 
 export function ScreenHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
@@ -11,9 +12,7 @@ export function ScreenHeader({ title, onBack }: { title: string; onBack: () => v
           aria-label="Back"
           className="flex items-center text-muted-foreground hover:text-neon-orange transition-colors min-h-11 px-1"
         >
-          <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
-            <polygon points="9,0 9,10 0,5" />
-          </svg>
+          <Triangle className="w-3 h-3 -rotate-90 fill-current" aria-hidden="true" />
         </button>
         <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
           {title}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
-import { ChevronDown, ChevronUp, Plus, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, Plus, Trash2, Triangle, TrendingDown, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
 import { useAuth } from '@/hooks/use-auth'
@@ -159,9 +159,7 @@ export function MetricsTracker({ onBack }: MetricsTrackerProps) {
             aria-label="Back"
             className="flex items-center text-text-secondary hover:text-neon-orange transition-colors min-h-[44px] px-1"
           >
-            <svg viewBox="0 0 10 10" className="w-3 h-3 fill-current" aria-hidden="true">
-              <polygon points="9,0 9,10 0,5" />
-            </svg>
+            <Triangle className="w-3 h-3 -rotate-90 fill-current" aria-hidden="true" />
           </button>
           <span className="font-sans text-xs font-bold tracking-widest text-neon-orange neon-text-orange">
             BODY METRICS
