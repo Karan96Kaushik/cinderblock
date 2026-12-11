@@ -5,8 +5,21 @@ export type ScopeOpsResult =
   | { ok: true }
   | { ok: false; reason: string; extraChanges: string[] }
 
-const CHANGE_VERB =
-  /\b(change|swap|replace|add|remove|delete|update|create|build|rewrite|increase|decrease|drop|cut|edit|modify)\b/i
+/**
+ * Words that signal the user wants the plan changed. Deliberately broad: a wrongly allowed
+ * edit only lands in the unsaved draft (Revert and Save still gate it), while a wrongly
+ * blocked edit throws away a request the user plainly made.
+ */
+const EDIT_INTENT =
+  /\b(change|swap|replace|switch|substitute|add|include|remove|delete|drop|cut|skip|update|create|build|rewrite|rework|redo|increase|decrease|reduce|raise|lower|boost|bump|adjust|tweak|modify|edit|fix|move|rename|shorten|lengthen|make|set|put|give|fit|harder|easier|heavier|lighter|tougher|challenging|intense|intensity|volume|more|less|fewer|too (easy|hard|long|short|much|little))\b/i
+
+/** True when the message asks for (or invites) a change to the plan. */
+export function hasEditIntent(message: string): boolean {
+  return EDIT_INTENT.test(message)
+}
+
+/** General requests ("make it harder", "my knee hurts") may touch many exercises, within reason. */
+const MAX_GENERAL_CHANGES = 12
 
 /**
  * Deterministic scope check: ops must not exceed what the user asked for.
@@ -23,7 +36,7 @@ export function checkOpsScope(args: {
     return { ok: true }
   }
 
-  if (args.mode === 'discuss' && !CHANGE_VERB.test(args.userMessage)) {
+  if (args.mode === 'discuss' && !hasEditIntent(args.userMessage)) {
     return {
       ok: false,
       reason:
@@ -40,6 +53,7 @@ export function checkOpsScope(args: {
     .toLowerCase()
 
   const extras: string[] = []
+  let anyMentioned = false
 
   for (const op of args.changes) {
     if (op.op === 'schedule') {
@@ -62,17 +76,30 @@ export function checkOpsScope(args: {
       .map((value) => value.toLowerCase())
 
     const mentioned = names.some((name) => tokenMentioned(corpus, name))
+    if (mentioned) anyMentioned = true
     if (!mentioned && op.op !== 'add' && args.mode !== 'create') {
       extras.push(formatOpLine(op))
     }
   }
 
-  if (extras.length > 0 && args.mode === 'discuss') {
-    return {
-      ok: false,
-      reason: 'Some changes were not clearly tied to your request.',
-      extraChanges: extras,
+  if (args.mode === 'discuss') {
+    // Targeted request ("swap the row machine"): the coach should touch only what was named.
+    // General request (nothing it changed was named): it has to pick the exercises itself.
+    if (anyMentioned && extras.length > 0) {
+      return {
+        ok: false,
+        reason: 'Some changes were not clearly tied to your request.',
+        extraChanges: extras,
+      }
     }
+    if (!anyMentioned && args.changes.length > MAX_GENERAL_CHANGES) {
+      return {
+        ok: false,
+        reason: 'Too many changes at once. Try a smaller edit.',
+        extraChanges: args.changes.slice(0, 8).map((op) => formatOpLine(op)),
+      }
+    }
+    return { ok: true }
   }
 
   if (extras.length > 3) {
