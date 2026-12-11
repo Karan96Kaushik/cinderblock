@@ -1,19 +1,42 @@
 import { useState } from 'react'
-import { exerciseIllustration } from '@/lib/exercise-images'
+import { Dumbbell } from 'lucide-react'
+import { exerciseArt } from '@/lib/exercise-images'
 import { cn } from '@/lib/utils'
 
 type ExerciseThumbProps = {
   name: string
-  /** `thumb` is a small square; `hero` is a wide banner for the logging screen. */
+  /** Catalogue imageSlug, when the caller has the catalogue entry. Otherwise matched by name. */
+  imageSlug?: string
+  /** `thumb` is a small square for lists; `hero` is a wide banner for the logging screen. */
   variant?: 'thumb' | 'hero'
   className?: string
 }
 
-/** Illustration for an exercise. Renders nothing when there is no image, so layouts stay tidy. */
-export function ExerciseThumb({ name, variant = 'thumb', className }: ExerciseThumbProps) {
-  const src = exerciseIllustration(name)
+/**
+ * Artwork for an exercise. When there is none, or it fails to load, a neutral tile of the same size
+ * stands in, so rows and banners keep their shape.
+ */
+export function ExerciseThumb({ name, imageSlug, variant = 'thumb', className }: ExerciseThumbProps) {
+  const art = exerciseArt(name, imageSlug)
+  const src = art?.kind === 'still' ? art.src : art?.kind === 'frames' ? art.srcs[0] : null
   const [failed, setFailed] = useState(false)
-  if (!src || failed) return null
+
+  const frameClass = cn(
+    'shrink-0 rounded-md border border-border/60',
+    variant === 'thumb' ? 'h-14 w-14' : 'h-44 w-full',
+    className,
+  )
+
+  if (!src || failed) {
+    return (
+      <div
+        aria-hidden="true"
+        className={cn(frameClass, 'flex items-center justify-center bg-muted/40')}
+      >
+        <Dumbbell className={cn('text-muted-foreground/50', variant === 'thumb' ? 'h-5 w-5' : 'h-10 w-10')} />
+      </div>
+    )
+  }
 
   return (
     <img
@@ -22,11 +45,7 @@ export function ExerciseThumb({ name, variant = 'thumb', className }: ExerciseTh
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className={cn(
-        'shrink-0 rounded-md border border-border/60 bg-card object-cover',
-        variant === 'thumb' ? 'h-14 w-14' : 'h-44 w-full object-[50%_30%]',
-        className,
-      )}
+      className={cn(frameClass, 'bg-card object-cover', variant === 'hero' && 'object-[50%_30%]')}
     />
   )
 }

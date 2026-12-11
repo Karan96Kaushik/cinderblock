@@ -24,10 +24,3 @@ export function equipmentMatches(
   if (preference === 'machines') return hasMachine || (!hasFree && exercise.equipment.length > 0)
   return hasFree
 }
-
-export function exerciseImageUrl(exercise: CatalogueExercise, frame: 0 | 1 = 0): string {
-  if (exercise.imageSlug) {
-    return `/exercises/${exercise.imageSlug}/${frame}.jpg`
-  }
-  return '/exercises/placeholder.svg'
-}
