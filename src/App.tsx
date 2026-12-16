@@ -91,7 +91,6 @@ function AiChatRoute() {
     <AiChatPage
       mode={mode}
       onBack={() => (openedFromScreen ? navigate(-1) : navigate(paths.home()))}
-      onSaved={() => navigate(paths.home())}
       onRequestLogin={() => navigate(paths.login())}
     />
   )

@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ChevronLeft, FileText, Loader2, Save, Send, Sparkles, X } from 'lucide-react'
+import { Check, ChevronLeft, FileText, History, Loader2, Save, Send, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useActiveProgram } from '@/hooks/use-active-program'
-import { useWorkoutAIChat, type AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
+import { useWorkoutAIChat } from '@/hooks/useWorkoutAIChat'
 import {
   buildContextStarters,
   buildStarters,
   contextTitle,
   parseCoachEntryContext,
   type AiChatMode,
+  type AiChatUiMessage,
   type CoachChip,
 } from '@/lib/ai-chat'
 import { showsDock } from '@/components/bottom-dock'
 import { CyberGrid } from '@/components/cyber-grid'
 import { CoachAssistantBubble } from '@/components/gym/ai-chat/coach-assistant-bubble'
+import { ChatHistorySheet } from '@/components/gym/ai-chat/chat-history-sheet'
 import { ChatStarters } from '@/components/gym/ai-chat/chat-starters'
 import { programToPlaintext } from '@/lib/ai-chat'
 import { paths } from '@/lib/routes'
@@ -24,7 +26,6 @@ import { formatProgramVersionLabel } from '@/lib/program-version'
 type AiChatPageProps = {
   mode: AiChatMode
   onBack: () => void
-  onSaved: () => void
   onRequestLogin: () => void
 }
 
@@ -86,7 +87,7 @@ function Bubble({
   )
 }
 
-export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPageProps) {
+export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
   const { pathname, state: routeState } = useLocation()
   // The bottom dock is fixed over the page, so the composer must sit above it.
   const dockVisible = showsDock(pathname)
@@ -95,6 +96,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   const [input, setInput] = useState('')
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [showPlanPreview, setShowPlanPreview] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const [viewedDraft, setViewedDraft] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -152,12 +154,15 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   // only when the action it represents actually applies right now.
   const showViewPlan = Boolean(planDraft.trim())
   const showSave = hasRevisedPlan && chat.canSave
-  const showAnyPrompt = showViewPlan || showSave
+  /** Confirms the save in place; the next edit brings the Save button back. */
+  const showSaved = saveSuccess && !hasRevisedPlan
+  const showAnyPrompt = showViewPlan || showSave || showSaved
 
   const title = 'Discuss with AI'
   const placeholder = 'Ask anything, or say what to change…'
 
   async function handleSendWithText(value: string) {
+    setSaveSuccess(false)
     const sent = await chat.sendMessage(value)
     if (!sent) {
       setInput((current) => current || value)
@@ -177,7 +182,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   }
 
   function isChipAvailable(chip: CoachChip): boolean {
-    if (chip.action === 'save') return showSave && !saveSuccess
+    if (chip.action === 'save') return showSave
     if (chip.action === 'view_plan') return showViewPlan
     return true
   }
@@ -185,21 +190,21 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   async function handleSend() {
     const value = input
     setInput('')
-    const sent = await chat.sendMessage(value)
-    if (!sent) {
-      setInput((current) => current || value)
-    }
+    await handleSendWithText(value)
   }
 
   async function handleSave() {
     const result = await chat.saveDraft()
-    if (result.ok) {
-      setSaveSuccess(true)
-      setTimeout(() => onSaved(), 900)
-    } else {
-      // Failure details render in the chat area, so get the sheet out of the way.
-      setShowPlanPreview(false)
-    }
+    setSaveSuccess(result.ok)
+    // The outcome, good or bad, shows in the chat, so get the sheet out of the way.
+    setShowPlanPreview(false)
+  }
+
+  function switchChat(open: () => void) {
+    open()
+    setSaveSuccess(false)
+    setViewedDraft(null)
+    setShowHistory(false)
   }
 
   if (isLoading) {
@@ -264,6 +269,17 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
               {program.name} · {formatProgramVersionLabel(program.version)}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowHistory(true)}
+            disabled={chat.isStreaming || chat.isSaving}
+            data-haptic="selection"
+            className="p-2 -mr-2 rounded-md text-muted-foreground hover:text-neon-orange disabled:opacity-40"
+            aria-label="Chat history"
+            title="Chat history"
+          >
+            <History className="w-5 h-5" />
+          </button>
         </div>
       </header>
 
@@ -382,19 +398,28 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
             {showSave && (
               <button
                 type="button"
-                disabled={!chat.canSave || saveSuccess}
+                disabled={!chat.canSave}
                 onClick={handleSave}
                 data-haptic="success"
                 className={cn(
                   'shrink-0 min-h-[32px] px-3 rounded-full font-mono text-[11px] font-bold tracking-widest uppercase transition-opacity inline-flex items-center gap-1.5',
-                  chat.canSave && !saveSuccess
+                  chat.canSave
                     ? 'bg-neon-orange text-primary-foreground'
                     : 'bg-muted text-muted-foreground cursor-not-allowed',
                 )}
               >
                 <Save className="w-3 h-3" />
-                {chat.isSaving ? 'Saving…' : saveSuccess ? 'Saved' : 'Save'}
+                {chat.isSaving ? 'Saving…' : 'Save'}
               </button>
+            )}
+            {showSaved && (
+              <span
+                role="status"
+                className="shrink-0 min-h-[32px] px-3 font-mono text-[11px] font-bold tracking-widest uppercase inline-flex items-center gap-1.5 text-neon-orange"
+              >
+                <Check className="w-3 h-3" />
+                Plan saved
+              </span>
             )}
           </div>
         )}
@@ -441,6 +466,16 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
         </p>
       </footer>
 
+      {showHistory && user && (
+        <ChatHistorySheet
+          userId={user.id}
+          currentSessionId={chat.session.sessionId}
+          onOpen={(sessionId) => switchChat(() => chat.openChat(sessionId))}
+          onNewChat={() => switchChat(chat.startNewChat)}
+          onClose={() => setShowHistory(false)}
+        />
+      )}
+
       {showPlanPreview && (
         <div
           className="fixed inset-0 z-50 flex flex-col justify-end"
@@ -485,7 +520,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
 
             <div className="shrink-0 border-t border-border/60 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3">
               <p className="flex-1 font-mono text-[10px] text-muted-foreground leading-relaxed">
-                {chat.canSave || saveSuccess
+                {chat.canSave
                   ? 'Saving applies this program as your active plan.'
                   : hasRevisedPlan
                     ? 'Finish the conversation before saving.'
@@ -493,17 +528,17 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
               </p>
               <button
                 type="button"
-                disabled={!chat.canSave || saveSuccess}
+                disabled={!chat.canSave}
                 onClick={() => void handleSave()}
                 data-haptic="success"
                 className={cn(
                   'min-h-[40px] px-4 rounded-lg font-mono text-xs font-bold tracking-widest uppercase transition-opacity shrink-0',
-                  chat.canSave && !saveSuccess
+                  chat.canSave
                     ? 'bg-neon-orange text-primary-foreground'
                     : 'bg-muted text-muted-foreground cursor-not-allowed',
                 )}
               >
-                {chat.isSaving ? 'Saving…' : saveSuccess ? 'Saved' : 'Save'}
+                {chat.isSaving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </div>

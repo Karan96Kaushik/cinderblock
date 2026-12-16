@@ -8,16 +8,18 @@ import {
   foldOverflowIntoSummary,
   normalizeChips,
   noteOutcome,
+  persistChat,
   planChangeCardsFromOps,
   presentCoachReply,
   programToCoachContext,
   replayEdits,
+  restoreChat,
   trimRecentTurns,
   type AiChatMode,
+  type AiChatSessionState,
+  type AiChatUiMessage,
   type ChatTurn,
   type CoachChip,
-  type EditState,
-  type PlanChangeCard,
 } from '@/lib/ai-chat'
 import {
   AuthRequiredError,
@@ -34,139 +36,11 @@ import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
 import { readDefaultRunningPlan } from '@/lib/running'
 import { assignNextProgramVersion } from '@/lib/program-version'
 
-const STORAGE_PREFIX = 'cinderblock_ai_chat_'
-
-export type AiChatSessionState = {
-  sessionId: string
-  mode: AiChatMode
-  schemaVersion: string
-  runningSummary: string
-  recentTurns: ChatTurn[]
-  programDraft: ProgramDocument
-  hasProgramChanges: boolean
-  chatHistoryFull: ChatTurn[]
-}
-
-export type AiChatUiMessage = {
-  id: string
-  role: ChatRoleUi
-  content: string
-  streaming?: boolean
-  /** The coach's reservation about something it did as asked. */
-  advice?: string
-  /** What happened to this reply's edits, and what was left out. */
-  editState?: EditState
-  note?: string
-  /** Unsaved edits from earlier replies existed when this reply arrived. */
-  hadDraft?: boolean
-  detail?: string
-  changeCards?: PlanChangeCard[]
-  /** Version these edits were saved in. Later undos go through the version history. */
-  savedVersion?: string
-  chips?: CoachChip[]
-  clarification?: { question: string; options: string[] }
-}
-
-type ChatRoleUi = 'user' | 'assistant' | 'system'
-
-function storageKey(sessionId: string) {
-  return `${STORAGE_PREFIX}${sessionId}`
-}
-
 function createSessionId() {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return crypto.randomUUID()
   }
   return `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function isChatTurn(value: unknown): value is ChatTurn {
-  if (!value || typeof value !== 'object') return false
-  const turn = value as ChatTurn
-  return (
-    (turn.role === 'user' || turn.role === 'assistant') && typeof turn.content === 'string'
-  )
-}
-
-function isProgramDocument(value: unknown): value is ProgramDocument {
-  const validated = validateProgramDocument(value)
-  return validated.ok
-}
-
-function migrateSession(
-  parsed: Record<string, unknown>,
-  mode: AiChatMode,
-  currentProgram?: ProgramDocument | null,
-): AiChatSessionState | null {
-  if (parsed.schemaVersion === AI_CHAT_SCHEMA_VERSION && isProgramDocument(parsed.programDraft)) {
-    return parsed as unknown as AiChatSessionState
-  }
-
-  const baseProgram =
-    mode === 'create'
-      ? createProgramTemplate({ name: 'New program' })
-      : currentProgram ?? getDefaultFoundationProgram()
-
-  if (typeof parsed.sessionId !== 'string') return null
-  const chatMode = parsed.mode === 'edit' || parsed.mode === 'discuss' || parsed.mode === 'create'
-    ? parsed.mode
-    : mode
-
-  return {
-    sessionId: parsed.sessionId,
-    mode: chatMode,
-    schemaVersion: AI_CHAT_SCHEMA_VERSION,
-    runningSummary: typeof parsed.runningSummary === 'string' ? parsed.runningSummary : '',
-    recentTurns: Array.isArray(parsed.recentTurns) ? parsed.recentTurns.filter(isChatTurn) : [],
-    programDraft: baseProgram,
-    hasProgramChanges: false,
-    chatHistoryFull: Array.isArray(parsed.chatHistoryFull)
-      ? parsed.chatHistoryFull.filter(isChatTurn)
-      : [],
-  }
-}
-
-function isValidSessionState(value: unknown): value is AiChatSessionState {
-  if (!value || typeof value !== 'object') return false
-  const state = value as AiChatSessionState
-  return (
-    typeof state.sessionId === 'string' &&
-    (state.mode === 'create' || state.mode === 'edit' || state.mode === 'discuss') &&
-    typeof state.runningSummary === 'string' &&
-    typeof state.hasProgramChanges === 'boolean' &&
-    Array.isArray(state.recentTurns) &&
-    state.recentTurns.every(isChatTurn) &&
-    Array.isArray(state.chatHistoryFull) &&
-    state.chatHistoryFull.every(isChatTurn) &&
-    isProgramDocument(state.programDraft)
-  )
-}
-
-function loadSession(
-  sessionId: string,
-  mode: AiChatMode,
-  currentProgram?: ProgramDocument | null,
-): AiChatSessionState | null {
-  try {
-    const raw = localStorage.getItem(storageKey(sessionId))
-    if (!raw) return null
-    const parsed: unknown = JSON.parse(raw)
-    if (isValidSessionState(parsed)) return parsed
-    if (parsed && typeof parsed === 'object') {
-      return migrateSession(parsed as Record<string, unknown>, mode, currentProgram)
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-function persistSession(state: AiChatSessionState) {
-  try {
-    localStorage.setItem(storageKey(state.sessionId), JSON.stringify(state))
-  } catch {
-    // Ignore quota / private-mode failures.
-  }
 }
 
 function slugProgramId(name: string): string {
@@ -185,11 +59,26 @@ function initialProgram(mode: AiChatMode, currentProgram?: ProgramDocument | nul
   return structuredClone(currentProgram ?? getDefaultFoundationProgram())
 }
 
+function createSession(
+  mode: AiChatMode,
+  currentProgram?: ProgramDocument | null,
+): AiChatSessionState {
+  return {
+    sessionId: createSessionId(),
+    mode,
+    schemaVersion: AI_CHAT_SCHEMA_VERSION,
+    runningSummary: '',
+    recentTurns: [],
+    programDraft: initialProgram(mode, currentProgram),
+    hasProgramChanges: false,
+    chatHistoryFull: [],
+  }
+}
+
 export type UseWorkoutAIChatOptions = {
   mode: AiChatMode
   currentProgram?: ProgramDocument | null
   userId: string | null
-  sessionId?: string
 }
 
 export type SaveDraftResult =
@@ -203,32 +92,10 @@ export type SaveDraftResult =
 
 export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   const { mode, currentProgram, userId } = options
-  const [session, setSession] = useState<AiChatSessionState>(() => {
-    const sessionId = options.sessionId ?? createSessionId()
-    const existing =
-      typeof window !== 'undefined' ? loadSession(sessionId, mode, currentProgram) : null
-    if (existing) return existing
-
-    return {
-      sessionId,
-      mode,
-      schemaVersion: AI_CHAT_SCHEMA_VERSION,
-      runningSummary: '',
-      recentTurns: [],
-      programDraft: initialProgram(mode, currentProgram),
-      hasProgramChanges: false,
-      chatHistoryFull: [],
-    }
-  })
-
-  const [messages, setMessages] = useState<AiChatUiMessage[]>(() => {
-    if (session.chatHistoryFull.length === 0) return []
-    return session.chatHistoryFull.map((turn, index) => ({
-      id: `hist-${index}`,
-      role: turn.role,
-      content: turn.content,
-    }))
-  })
+  const [session, setSession] = useState<AiChatSessionState>(() =>
+    createSession(mode, currentProgram),
+  )
+  const [messages, setMessages] = useState<AiChatUiMessage[]>([])
 
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -247,8 +114,10 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   const baselineProgramRef = useRef(initialProgram(mode, currentProgram))
 
   useEffect(() => {
-    persistSession(session)
-  }, [session])
+    // Mid-reply the messages are ahead of the session, so wait for the turn to finish.
+    if (isLoading || !userId) return
+    persistChat(session, messages, userId, baselineProgramRef.current)
+  }, [session, messages, isLoading, userId])
 
   // The active plan can arrive after mount (e.g. a full page load starts on the default
   // program). Follow it while the coach has no unsaved edits, so we never edit a stale plan.
@@ -270,6 +139,36 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   const updateSession = useCallback((patch: Partial<AiChatSessionState>) => {
     setSession((prev) => ({ ...prev, ...patch }))
   }, [])
+
+  const showChat = useCallback(
+    (nextSession: AiChatSessionState, nextMessages: AiChatUiMessage[]) => {
+      baselineProgramRef.current = initialProgram(mode, currentProgram)
+      setSession(nextSession)
+      setMessages(nextMessages)
+      setError(null)
+      setNeedsReauth(false)
+      setHardFailure(null)
+      setReportSentId(null)
+    },
+    [mode, currentProgram],
+  )
+
+  /** Leaves the current chat in the history and starts an empty one. */
+  const startNewChat = useCallback(() => {
+    if (isLoading || isSaving) return
+    showChat(createSession(mode, currentProgram), [])
+  }, [isLoading, isSaving, showChat, mode, currentProgram])
+
+  /** Reopens a chat from the history so it can be read and continued. */
+  const openChat = useCallback(
+    (sessionId: string) => {
+      if (isLoading || isSaving || !userId || sessionId === session.sessionId) return
+      const restored = restoreChat(sessionId, userId, initialProgram(mode, currentProgram))
+      if (restored) showChat(restored.session, restored.messages)
+      else setError('That chat could not be opened.')
+    },
+    [isLoading, isSaving, userId, session.sessionId, showChat, mode, currentProgram],
+  )
 
   const sendMessage = useCallback(
     async (rawMessage: string): Promise<boolean> => {
@@ -356,6 +255,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         runningSummary = foldOverflowIntoSummary(runningSummary, finalTrim.overflow)
 
         updateSession({
+          updatedAt: Date.now(),
           runningSummary,
           recentTurns: finalTrim.recentTurns,
           programDraft: applied ? outcome.program : programBeforeTurn,
@@ -465,8 +365,12 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         { source: 'ai-chat', note: `Saved from AI ${session.mode}` },
       )
 
-      updateSession({ hasProgramChanges: false, programDraft: versionedProgram })
       baselineProgramRef.current = structuredClone(versionedProgram)
+      updateSession({
+        updatedAt: Date.now(),
+        hasProgramChanges: false,
+        programDraft: versionedProgram,
+      })
       setMessages((prev) =>
         prev.map((item) =>
           item.changeCards && !item.savedVersion
@@ -586,6 +490,8 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     reportSentId,
     canSave,
     sendMessage,
+    startNewChat,
+    openChat,
     saveDraft,
     reportIssue,
     cancelStream,

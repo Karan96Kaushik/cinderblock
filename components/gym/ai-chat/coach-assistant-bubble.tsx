@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import type { AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
-import type { CoachChip } from '@/lib/ai-chat'
+import type { AiChatUiMessage, CoachChip } from '@/lib/ai-chat'
 import { CoachChangeCards } from '@/components/gym/ai-chat/coach-change-cards'
 import { cn } from '@/lib/utils'
 

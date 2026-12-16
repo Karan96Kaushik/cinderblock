@@ -68,3 +68,6 @@ export {
   todaysWorkout,
 } from './starters'
 export type { CoachEntryContext, Starter, StarterGroup, StarterStep } from './starters'
+
+export { listChats, persistChat, restoreChat } from './chat-storage'
+export type { AiChatSessionState, AiChatUiMessage, ChatHistoryEntry } from './chat-storage'
