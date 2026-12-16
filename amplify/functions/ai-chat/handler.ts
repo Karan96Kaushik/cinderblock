@@ -13,7 +13,8 @@ import { json, jsonHeaders, parseJsonBody } from '../_shared/http'
 import { createLogger } from '../_shared/logger'
 import { checkRateLimit } from '../_shared/rateLimit'
 import { verifySupabaseAuth } from '../_shared/verifySupabaseAuth'
-import { requestCoachReply } from './agent'
+import { describeWeek } from '../../../lib/ai-chat/coach-summary'
+import { readProgram, requestCoachReply } from './agent'
 import { buildCoachContext } from './prompts'
 
 const log = createLogger('ai-chat')
@@ -125,18 +126,28 @@ export const handler = async (
       model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined,
     })
 
+    const program = readProgram(rawProgram)
     const userPayload = buildCoachContext({
+      actualWeek: program ? describeWeek(program) : null,
       runningSummary,
       programJson: programContext,
       recentTurns,
       newMessage,
     })
 
-    const reply = await requestCoachReply({
+    const { reply, outcome, retried, retryError } = await requestCoachReply({
       client,
       mode,
       userPayload,
+      userMessage: newMessage,
+      recentTurns,
+      // Untruncated, so edits are checked against the whole program.
+      programJson: rawProgram,
     })
+
+    if (retryError) {
+      log.errorWithCause('coach.retry_failed', retryError, { ...base })
+    }
 
     log.info('request.done', {
       ...base,
@@ -145,6 +156,9 @@ export const handler = async (
       userId: user.id,
       mode,
       changeCount: reply.changes.length,
+      intent: reply.intent,
+      outcome,
+      retried,
     })
 
     return json(200, { ok: true, reply })

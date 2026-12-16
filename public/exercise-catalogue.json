@@ -87,7 +87,7 @@
       "swapGroup": "chest_press",
       "muscles": ["Chest", "Triceps", "Core"],
       "defaultSets": 3,
-      "reps": "Near failure",
+      "reps": "8-15",
       "imageSlug": "push_up",
       "notes": ["Straight body line"]
     },

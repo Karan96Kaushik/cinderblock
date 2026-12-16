@@ -13,6 +13,8 @@ import {
   type OnboardingCoachStage,
 } from '../../../lib/onboarding/coach-protocol'
 import { applyCoachPatch, type CoachPatchOutput } from '../../../lib/onboarding/coach-patch'
+import { applyPlanGuidance, needsCaution } from '../../../lib/coach-skills/plan-guidance'
+import { parseInjuryFlags } from '../../../lib/onboarding/injuries'
 import { json, jsonHeaders, parseJsonBody } from '../_shared/http'
 import { createLogger } from '../_shared/logger'
 import { checkRateLimit } from '../_shared/rateLimit'
@@ -48,11 +50,24 @@ function issuesToPrompt(issues: ProgramIssue[]): string {
 
 type Validated = { plan?: ProgramDocument; issues: ProgramIssue[]; skipped: string[]; changed: boolean }
 
+/** Undefined until they have said something that decides it, so the draft's phases stay. */
+function cautionFor({ answers, bca }: OnboardingCoachRequest): boolean | undefined {
+  const injured = parseInjuryFlags(typeof answers.notes === 'string' ? answers.notes : '').length > 0
+  const cautious = needsCaution({
+    experience: answers.experience,
+    age: answers.age ?? bca?.age,
+    injured,
+  })
+  return cautious || answers.experience ? cautious : undefined
+}
+
 /** Applies the coach's edits to the draft, then validates the whole result. */
-function validateOutput(draft: ProgramDocument, output: CoachOutput): Validated {
-  const patched = applyCoachPatch(draft, output.edits)
+function validateOutput(request: OnboardingCoachRequest, output: CoachOutput): Validated {
+  const patched = applyCoachPatch(request.plan, output.edits)
   const meta = { skipped: patched.skipped, changed: patched.changed }
-  const manager = ProgramJsonManager.createFromTemplate(patched.plan)
+  const manager = ProgramJsonManager.createFromTemplate(
+    applyPlanGuidance(patched.plan, cautionFor(request)),
+  )
   const validation = manager.validate()
   if (!validation.ok) return { issues: validation.issues, ...meta }
   const errors = manager.diagnose().filter((issue) => issue.severity === 'error')
@@ -158,13 +173,13 @@ export const handler = async (
       })
     }
 
-    let validated = validateOutput(request.plan, output)
+    let validated = validateOutput(request, output)
     // Revise favours speed: one shot, the client keeps its draft on failure.
     // Review gets one repair attempt because it is the plan the athlete keeps.
     if (!validated.plan && stage === 'review') {
       try {
         output = await runCoach(request, model, issuesToPrompt(validated.issues))
-        validated = validateOutput(request.plan, output)
+        validated = validateOutput(request, output)
       } catch (err) {
         log.errorWithCause('vertex.repair_failed', err, { ...base, userId: user.id, stage, model })
       }

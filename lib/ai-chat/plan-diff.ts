@@ -1,3 +1,4 @@
+import type { ProgramDocument } from '../program-json'
 import type { PlanChangeOp } from './coach-reply'
 
 const DIFF_LINE_CAP = 80
@@ -85,11 +86,19 @@ export type PlanChangeCard = {
   accepted: boolean
 }
 
-export function planChangeCardsFromOps(ops: PlanChangeOp[], prefix: string): PlanChangeCard[] {
+/** Pass the program to label cards with workout names ("Push A") instead of keys. */
+export function planChangeCardsFromOps(
+  ops: PlanChangeOp[],
+  prefix: string,
+  program?: ProgramDocument,
+): PlanChangeCard[] {
   return ops.map((op, index) => ({
     id: `${prefix}-${index}`,
     op,
-    label: formatPlanChangeOp(op),
+    label: formatPlanChangeOp({
+      ...op,
+      workout: program?.workouts[op.workout]?.name ?? op.workout,
+    }),
     accepted: true,
   }))
 }

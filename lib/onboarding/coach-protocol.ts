@@ -71,6 +71,7 @@ const SHARED_RULES = `Program JSON conventions (must follow exactly):
 - Workout "key" values are short camelCase ids, unique per workout (e.g. "upperA").
 - schedule.day1..day7 is Monday..Sunday. Each value is exactly a workout "name" or "Rest".
 - Every workout must appear in the schedule at least once; the number of non-Rest days equals the athlete's days per week when known.
+- The app writes the effort target for each phase, the progression example, hold-time cues and easier versions of bodyweight exercises. Never put RIR, RPE or "close to failure" in notes or globalNotes.
 - Use common, gym-standard exercise names (e.g. "Goblet Squat", "Lat Pulldown").
 - Respect injuries: remove or substitute movements that load an injured joint, and say so in a note.
 - Respect equipment: machines-only athletes get machine/cable options; free-weight athletes get dumbbell/barbell/bodyweight options.

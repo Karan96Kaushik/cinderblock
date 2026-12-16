@@ -1,8 +1,10 @@
 import type { ProgramDocument, ProgramExercise, ProgramIssue } from '../program-json'
 import { validateProgramDocument } from '../program-json'
+import { refreshProgression, withFreshCues, withTimedCues } from '../coach-skills/plan-guidance'
 import type { PlanChangeOp } from './coach-reply'
 
 export type ApplyOpsResult =
+  /** `applied` leaves out edits that changed nothing and uses the plan's own names. */
   | { ok: true; program: ProgramDocument; applied: PlanChangeOp[] }
   | { ok: false; issues: ProgramIssue[]; failedAt?: number }
 
@@ -10,17 +12,99 @@ function clone<T>(value: T): T {
   return structuredClone(value)
 }
 
-function findExerciseIndex(workout: ProgramDocument['workouts'][string], name: string): number {
-  const lowered = name.trim().toLowerCase()
-  return workout.exercises.findIndex((ex) => ex.name.trim().toLowerCase() === lowered)
+/** "Push A", "push-a" and "pushA" all compare equal. */
+function looseWorkoutName(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
-function ensureWorkout(program: ProgramDocument, key: string, displayName?: string) {
-  if (!program.workouts[key]) {
-    program.workouts[key] = {
-      name: displayName ?? key,
-      exercises: [],
-    }
+/** Ignores case, punctuation and plurals: "Lateral Raises" and "lateral-raise" compare equal. */
+function looseExerciseName(value: string): string {
+  return value
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => (word.length > 3 && !word.endsWith('ss') ? word.replace(/s$/, '') : word))
+    .join('')
+}
+
+function onlyMatch<T>(matches: T[]): T | undefined {
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** Finds a workout by key, then by key or display name. Ambiguous names match nothing. */
+export function resolveWorkoutKey(program: ProgramDocument, raw: string): string | undefined {
+  if (Object.keys(program.workouts).includes(raw)) return raw
+  const target = looseWorkoutName(raw)
+  if (!target) return undefined
+  return onlyMatch(
+    Object.entries(program.workouts)
+      .filter(
+        ([key, workout]) =>
+          looseWorkoutName(key) === target || looseWorkoutName(workout.name) === target,
+      )
+      .map(([key]) => key),
+  )
+}
+
+function findExerciseIndex(workout: ProgramDocument['workouts'][string], name: string): number {
+  const lowered = name.trim().toLowerCase()
+  const exact = workout.exercises.findIndex((ex) => ex.name.trim().toLowerCase() === lowered)
+  if (exact !== -1) return exact
+  const target = looseExerciseName(name)
+  if (!target) return -1
+  const loose = workout.exercises.flatMap((ex, index) =>
+    looseExerciseName(ex.name) === target ? [index] : [],
+  )
+  return onlyMatch(loose) ?? -1
+}
+
+/** Days without a workout in the plan, which the schedule may still name freely. */
+const OTHER_DAY = /\b(rest|recovery|cardio|run|running|walk|walking|mobility|yoga|stretch|stretching|swim|swimming|cycle|cycling|bike|rowing|sport|hike|off)\b/i
+
+/** Accepts "Upper A + Run" as well as plain workout names. */
+function isKnownDay(program: ProgramDocument, value: string): boolean {
+  if (OTHER_DAY.test(value)) return true
+  const target = looseWorkoutName(value)
+  return Object.entries(program.workouts).some(([key, workout]) =>
+    [key, workout.name].some((name) => {
+      const loose = looseWorkoutName(name)
+      return loose !== '' && target.includes(loose)
+    }),
+  )
+}
+
+/** Rewrites an op with the exact workout key and exercise name it matched. */
+function withPlanNames(program: ProgramDocument, op: PlanChangeOp): PlanChangeOp {
+  if (op.op === 'schedule') return op
+  const key = resolveWorkoutKey(program, op.workout)
+  if (!key) return op
+  const named = { ...op, workout: key }
+  const field = op.op === 'swap' && op.from ? 'from' : 'exercise'
+  const name = op[field]
+  if (op.op === 'add' || !name) return named
+  const index = findExerciseIndex(program.workouts[key]!, name)
+  return index === -1 ? named : { ...named, [field]: program.workouts[key]!.exercises[index]!.name }
+}
+
+function unknownWorkoutIssue(program: ProgramDocument, name: string): ProgramIssue {
+  return {
+    severity: 'error',
+    path: `workouts.${name}`,
+    code: 'unknown_workout',
+    message: `Workout "${name}" is not in the plan. Workouts: ${Object.keys(program.workouts).join(', ')}.`,
+  }
+}
+
+function exerciseNotFoundIssue(
+  workout: ProgramDocument['workouts'][string],
+  key: string,
+  exercise: string,
+): ProgramIssue {
+  return {
+    severity: 'error',
+    path: `workouts.${key}`,
+    code: 'not_found',
+    message: `Exercise "${exercise}" not found in ${workout.name}. Exercises there: ${workout.exercises.map((ex) => ex.name).join(', ')}.`,
   }
 }
 
@@ -28,11 +112,37 @@ function defaultExercise(name: string, op: PlanChangeOp): ProgramExercise {
   return {
     name,
     sets: op.sets ?? 3,
-    reps: op.reps ?? '8-12',
+    reps: op.reps ?? (op.duration ? undefined : '8-12'),
     duration: op.duration,
     seconds: op.seconds,
     muscles: op.muscles ?? [],
     notes: [],
+  }
+}
+
+/** An exercise is counted or timed. Changing to one drops the other unless both were given. */
+function repsOrTime(
+  existing: ProgramExercise,
+  op: PlanChangeOp,
+): Pick<ProgramExercise, 'reps' | 'duration'> {
+  if (op.reps === undefined && op.duration === undefined) {
+    return { reps: existing.reps, duration: existing.duration }
+  }
+  return { reps: op.reps, duration: op.duration }
+}
+
+/** Cues written for the old exercise or the old rep range no longer fit. */
+function refreshCues(program: ProgramDocument, ops: PlanChangeOp[]): void {
+  for (const op of ops) {
+    const name = op.op === 'swap' ? op.to : op.op === 'add' || op.op === 'set' ? op.exercise : undefined
+    const key = name && resolveWorkoutKey(program, op.workout)
+    if (!name || !key) continue
+    const { exercises } = program.workouts[key]!
+    const index = findExerciseIndex(program.workouts[key]!, name)
+    // A later edit may have removed it again.
+    if (index === -1) continue
+    const refresh = op.op === 'set' ? withTimedCues : withFreshCues
+    exercises[index] = refresh(exercises[index]!)
   }
 }
 
@@ -49,7 +159,9 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
           message: `Schedule op requires day and scheduleWorkout.`,
         }
       }
-      program.schedule[day] = target
+      // The schedule holds display names, so store that when the coach sends a key.
+      const key = resolveWorkoutKey(program, target)
+      program.schedule[day] = key ? program.workouts[key]!.name : target
       return null
     }
     case 'remove': {
@@ -61,16 +173,12 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
           message: 'Remove op requires exercise.',
         }
       }
-      ensureWorkout(program, op.workout)
-      const workout = program.workouts[op.workout]!
+      const key = resolveWorkoutKey(program, op.workout)
+      if (!key) return unknownWorkoutIssue(program, op.workout)
+      const workout = program.workouts[key]!
       const index = findExerciseIndex(workout, op.exercise)
       if (index === -1) {
-        return {
-          severity: 'error',
-          path: `workouts.${op.workout}`,
-          code: 'not_found',
-          message: `Exercise "${op.exercise}" not found in ${op.workout}.`,
-        }
+        return exerciseNotFoundIssue(workout, key, op.exercise)
       }
       workout.exercises.splice(index, 1)
       return null
@@ -84,14 +192,16 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
           message: 'Add op requires exercise.',
         }
       }
-      ensureWorkout(program, op.workout)
-      const workout = program.workouts[op.workout]!
+      // Adding is how a new workout gets created, so an unknown name is fine here.
+      const key = resolveWorkoutKey(program, op.workout) ?? op.workout
+      program.workouts[key] ??= { name: op.workout, exercises: [] }
+      const workout = program.workouts[key]!
       if (findExerciseIndex(workout, op.exercise) !== -1) {
         return {
           severity: 'error',
           path: `workouts.${op.workout}`,
           code: 'duplicate',
-          message: `Exercise "${op.exercise}" already exists in ${op.workout}.`,
+          message: `Exercise "${op.exercise}" is already in ${workout.name}.`,
         }
       }
       workout.exercises.push(defaultExercise(op.exercise, op))
@@ -106,21 +216,16 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
           message: 'Set op requires exercise.',
         }
       }
-      ensureWorkout(program, op.workout)
-      const workout = program.workouts[op.workout]!
+      const key = resolveWorkoutKey(program, op.workout)
+      if (!key) return unknownWorkoutIssue(program, op.workout)
+      const workout = program.workouts[key]!
       const index = findExerciseIndex(workout, op.exercise)
       if (index === -1) {
-        return {
-          severity: 'error',
-          path: `workouts.${op.workout}`,
-          code: 'not_found',
-          message: `Exercise "${op.exercise}" not found in ${op.workout}.`,
-        }
+        return exerciseNotFoundIssue(workout, key, op.exercise)
       }
       const exercise = workout.exercises[index]!
       if (op.sets !== undefined) exercise.sets = op.sets
-      if (op.reps !== undefined) exercise.reps = op.reps
-      if (op.duration !== undefined) exercise.duration = op.duration
+      Object.assign(exercise, repsOrTime(exercise, op))
       if (op.seconds !== undefined) exercise.seconds = op.seconds
       if (op.muscles !== undefined) exercise.muscles = op.muscles
       return null
@@ -136,24 +241,19 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
           message: 'Swap op requires from and to exercise names.',
         }
       }
-      ensureWorkout(program, op.workout)
-      const workout = program.workouts[op.workout]!
+      const key = resolveWorkoutKey(program, op.workout)
+      if (!key) return unknownWorkoutIssue(program, op.workout)
+      const workout = program.workouts[key]!
       const index = findExerciseIndex(workout, from)
       if (index === -1) {
-        return {
-          severity: 'error',
-          path: `workouts.${op.workout}`,
-          code: 'not_found',
-          message: `Exercise "${from}" not found in ${op.workout}.`,
-        }
+        return exerciseNotFoundIssue(workout, key, from)
       }
       const existing = workout.exercises[index]!
       workout.exercises[index] = {
         ...existing,
         name: to,
         sets: op.sets ?? existing.sets,
-        reps: op.reps ?? existing.reps,
-        duration: op.duration ?? existing.duration,
+        ...repsOrTime(existing, op),
         seconds: op.seconds ?? existing.seconds,
         muscles: op.muscles ?? existing.muscles,
       }
@@ -177,12 +277,24 @@ export function applyPlanChangeOps(
   const applied: PlanChangeOp[] = []
 
   for (let i = 0; i < ops.length; i++) {
-    const issue = applyOne(program, ops[i]!)
+    const op = withPlanNames(program, ops[i]!)
+    const before = JSON.stringify(program)
+    const issue = applyOne(program, op)
     if (issue) {
       return { ok: false, issues: [issue], failedAt: i }
     }
-    applied.push(ops[i]!)
+    if (JSON.stringify(program) !== before) applied.push(op)
   }
+
+  // Checked last, because a workout may be scheduled before the op that creates it.
+  for (const [i, op] of ops.entries()) {
+    const value = op.op === 'schedule' && op.day ? program.schedule[op.day] : null
+    if (value === null || isKnownDay(program, value)) continue
+    return { ok: false, issues: [unknownWorkoutIssue(program, value)], failedAt: i }
+  }
+
+  refreshCues(program, applied)
+  if (applied.length > 0) program.progression = refreshProgression(base, program)
 
   const validated = validateProgramDocument(program)
   if (!validated.ok) {

@@ -3,6 +3,9 @@ import { COACH_CHIP_ACTIONS, normalizeChips } from './chips'
 
 export const COACH_SAY_MAX = 240
 
+export const COACH_INTENTS = ['question', 'information', 'edit', 'restructure'] as const
+export type CoachIntent = (typeof COACH_INTENTS)[number]
+
 export const planChangeOpSchema = z.object({
   op: z.enum(['swap', 'set', 'add', 'remove', 'schedule']),
   workout: z.string().min(1),
@@ -26,7 +29,34 @@ export const coachClarificationSchema = z.object({
   options: z.array(z.string().min(1)).min(2).max(6),
 })
 
+export const COACH_REQUEST_KINDS = [
+  'exercise_count',
+  'trained_together',
+  'own_day',
+  'other',
+] as const
+
+/** Something the user spelled out, in a form the app can check the plan against. */
+export const coachRequestSchema = z.object({
+  kind: z.enum(COACH_REQUEST_KINDS),
+  workout: z.string().optional(),
+  muscles: z.array(z.string()),
+  min: z.number().int().nonnegative().optional(),
+  max: z.number().int().nonnegative().optional(),
+})
+
+export type CoachRequest = z.infer<typeof coachRequestSchema>
+
+export const coachConcernSchema = z.object({
+  advice: z.string().min(1),
+  alternative: z.string().optional(),
+})
+
 export const coachReplySchema = z.object({
+  /** Missing on replies from older Lambdas. */
+  intent: z.enum(COACH_INTENTS).optional(),
+  requests: z.array(coachRequestSchema).optional(),
+  concern: coachConcernSchema.optional(),
   say: z.string().max(COACH_SAY_MAX),
   detail: z.string().optional(),
   runningSummary: z.string().optional(),
@@ -47,22 +77,47 @@ function nullableString(description: string) {
   return { type: ['string', 'null'] as const, description }
 }
 
-/** JSON Schema for Vertex strict structured output. */
+/**
+ * JSON Schema for Vertex strict structured output. Property order matters: the model
+ * writes fields in this order, so it classifies and plans before listing edits, and only
+ * then writes the message describing them. `plan` is working space and is dropped on parse.
+ */
 export const coachReplyJsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    say: {
+    intent: {
       type: 'string',
-      description: 'Short user-facing reply, at most 240 characters, 1–2 sentences.',
+      enum: [...COACH_INTENTS],
+      description:
+        'question: asks for an answer or advice. information: tells you something without asking for anything. edit: wants specific or general tweaks. restructure: wants the week or split rebuilt.',
     },
-    detail: {
-      type: ['string', 'null'],
-      description: 'Optional longer explanation shown behind a Why? expander.',
+    requests: {
+      type: 'array',
+      description:
+        'Everything the user explicitly asked for about exercise counts and muscle pairings, still standing in this conversation. Counts are final totals per session, not how many to add. Empty when there are none.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          kind: {
+            type: 'string',
+            enum: [...COACH_REQUEST_KINDS],
+            description:
+              'exercise_count: muscles + min/max (no muscles = whole session). trained_together: muscles that share a session. own_day: muscles that get a session to themselves.',
+          },
+          workout: nullableString('Workout it applies to, if they named one.'),
+          muscles: { type: 'array', items: { type: 'string' } },
+          min: { type: ['integer', 'null'] },
+          max: { type: ['integer', 'null'] },
+        },
+        required: ['kind', 'workout', 'muscles', 'min', 'max'],
+      },
     },
-    runningSummary: {
+    plan: {
       type: ['string', 'null'],
-      description: 'One-paragraph durable constraints and decisions for future turns.',
+      description:
+        'Private working notes, at most 2 sentences: which workouts and exercises to touch and why. Never shown to the user.',
     },
     changes: {
       type: 'array',
@@ -110,6 +165,34 @@ export const coachReplyJsonSchema = {
         ],
       },
     },
+    concern: {
+      type: ['object', 'null'],
+      additionalProperties: false,
+      description: 'Only when you have a real reservation about something the user asked for and you did it anyway.',
+      properties: {
+        advice: {
+          type: 'string',
+          description: 'One calm sentence: the practical trade-off. No alarm, no description of edits.',
+        },
+        alternative: nullableString(
+          'A different option as a short request the user could send, at most 40 characters, e.g. "Use 4 chest exercises".',
+        ),
+      },
+      required: ['advice', 'alternative'],
+    },
+    say: {
+      type: 'string',
+      description:
+        'Short user-facing reply, at most 240 characters, 1–2 sentences. When changes is not empty the app replaces this with a summary of the applied edits.',
+    },
+    detail: {
+      type: ['string', 'null'],
+      description: 'Optional explanation shown behind a Why? expander: reasons, trade-offs and answers. Never restates edits.',
+    },
+    runningSummary: {
+      type: ['string', 'null'],
+      description: 'One-paragraph durable constraints and decisions for future turns.',
+    },
     chips: {
       type: 'array',
       description:
@@ -139,8 +222,25 @@ export const coachReplyJsonSchema = {
       required: ['question', 'options'],
     },
   },
-  required: ['say', 'detail', 'runningSummary', 'changes', 'chips', 'needsClarification'],
+  required: [
+    'intent',
+    'requests',
+    'plan',
+    'changes',
+    'concern',
+    'say',
+    'detail',
+    'runningSummary',
+    'chips',
+    'needsClarification',
+  ],
 } as const
+
+function withoutNulls(value: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== null && item !== undefined),
+  )
+}
 
 /** Strip null placeholders from strict-schema output before Zod parse. */
 export function normalizeCoachReplyDraft(raw: Record<string, unknown>): unknown {
@@ -164,6 +264,12 @@ export function normalizeCoachReplyDraft(raw: Record<string, unknown>): unknown 
       : undefined
 
   return {
+    intent: raw.intent ?? undefined,
+    requests: Array.isArray(raw.requests)
+      ? raw.requests.map((item) => (item && typeof item === 'object' ? withoutNulls(item) : item))
+      : undefined,
+    concern:
+      raw.concern && typeof raw.concern === 'object' ? withoutNulls(raw.concern) : undefined,
     say: raw.say ?? '',
     detail: raw.detail === null ? undefined : raw.detail,
     runningSummary: raw.runningSummary === null ? undefined : raw.runningSummary,

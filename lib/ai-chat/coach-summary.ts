@@ -1,0 +1,154 @@
+import type { ProgramDocument } from '../program-json'
+import { resolveWorkoutKey } from './apply-plan-ops'
+import type { PlanChangeOp } from './coach-reply'
+
+/**
+ * Plain facts about the plan, worked out by the app rather than written by the model.
+ * Relative imports only: this file is bundled into the ai-chat Lambda.
+ */
+
+const DAYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7'] as const
+
+function trainingDays(program: ProgramDocument): string[] {
+  return DAYS.flatMap((day, index) => {
+    const name = program.schedule[day].trim()
+    return !name || /^rest\b/i.test(name) ? [] : [`Day ${index + 1} ${name}`]
+  })
+}
+
+/** Workouts that appear in the week, including inside labels such as "Upper A + Run". */
+export function scheduledWorkouts(program: ProgramDocument): Array<ProgramDocument['workouts'][string]> {
+  const days = DAYS.map((day) => program.schedule[day].toLowerCase())
+  return Object.values(program.workouts).filter(({ name }) => {
+    const label = name.trim().toLowerCase()
+    return label !== '' && days.some((day) => day.includes(label))
+  })
+}
+
+export function countTrainingDays(program: ProgramDocument): number {
+  return trainingDays(program).length
+}
+
+/** "6 training days: Day 1 Push A, Day 2 Pull A…" */
+export function describeWeek(program: ProgramDocument): string {
+  const days = trainingDays(program)
+  if (days.length === 0) return 'no training days'
+  return `${days.length} training day${days.length === 1 ? '' : 's'}: ${days.join(', ')}`
+}
+
+function joinList(items: string[]): string {
+  if (items.length < 2) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+const OP_NOUNS: Array<[PlanChangeOp['op'], string, string]> = [
+  ['swap', 'swap', 'swaps'],
+  ['set', 'sets or reps change', 'sets or reps changes'],
+  ['add', 'added exercise', 'added exercises'],
+  ['remove', 'removed exercise', 'removed exercises'],
+  ['schedule', 'schedule change', 'schedule changes'],
+]
+
+/** The coach's message for an edit, built only from edits that were applied. */
+export function describeAppliedEdits(program: ProgramDocument, ops: PlanChangeOp[]): string {
+  if (ops.length === 0) return 'All of these edits are undone, so this reply changes nothing.'
+
+  const counts = OP_NOUNS.flatMap(([op, one, many]) => {
+    const count = ops.filter((item) => item.op === op).length
+    return count === 0 ? [] : [`${count} ${count === 1 ? one : many}`]
+  })
+  const workouts = [
+    ...new Set(
+      ops
+        .filter((op) => op.op !== 'schedule')
+        .map((op) => program.workouts[resolveWorkoutKey(program, op.workout) ?? '']?.name ?? op.workout),
+    ),
+  ]
+  const where =
+    workouts.length === 0
+      ? ''
+      : workouts.length <= 3
+        ? ` in ${joinList(workouts)}`
+        : ` across ${workouts.length} workouts`
+  // "1 swap in Push A and 2 schedule changes" reads wrongly if the place comes last.
+  const scheduled = ops.some((op) => op.op === 'schedule')
+  const exerciseCounts = scheduled ? counts.slice(0, -1) : counts
+  const parts = [
+    ...(exerciseCounts.length > 0 ? [`${joinList(exerciseCounts)}${where}`] : []),
+    ...(scheduled ? [counts[counts.length - 1]!] : []),
+  ]
+
+  const message = `I've drafted ${parts.join(', plus ')}.`
+  return scheduled ? `${message} Your week would be ${describeWeek(program)}.` : message
+}
+
+const SPLITS: Array<{ name: RegExp; days: RegExp[] }> = [
+  {
+    name: /\bupper(\s+body)?[\s/&,+-]*(and\s+)?lower(\s+body)?\b/i,
+    days: [/\bupper/i, /\blower/i],
+  },
+  {
+    name: /\bpush[\s/&,+-]*(and\s+)?pull[\s/&,+-]*(and\s+)?legs?\b|\bPPL\b/i,
+    days: [/\bpush/i, /\bpull/i, /\bleg/i],
+  },
+  { name: /\bfull[\s-]?body\s+(split|plan|program(me)?|routine)\b/i, days: [/\bfull[\s-]?body/i] },
+]
+
+/** True when the text names a well-known split that the scheduled workouts do not follow. */
+export function namesWrongSplit(text: string, program: ProgramDocument): boolean {
+  const workoutNames = Object.values(program.workouts).map((workout) => workout.name.toLowerCase())
+  const days = DAYS.map((day) => program.schedule[day]).filter((value) =>
+    workoutNames.some((name) => name && value.toLowerCase().includes(name)),
+  )
+  return SPLITS.some(
+    ({ name, days: expected }) =>
+      name.test(text) &&
+      !(
+        expected.every((pattern) => days.some((day) => pattern.test(day))) &&
+        days.every((day) => expected.some((pattern) => pattern.test(day)))
+      ),
+  )
+}
+
+const CLAIMS_EDIT =
+  /\b(I|we)(['’]ve| have)?\s+(also |now |just )?(updated|changed|swapped|replaced|added|removed|moved|adjusted|restructured|reorgani[sz]ed|rebuilt|drafted|lined up|switched|increased|reduced|made|set|scheduled)\b|\b(your|the) (plan|routine|program(me)?|week|split) (is now|now|has been)\b/i
+
+const DESCRIBES_PLAN =
+  /\b(your|this|the) (current |existing )?(plan|routine|program(me)?|week|split|schedule)( here)? (is|uses|follows|has|runs)\b|\byou(['’]re| are) (on|running|following|doing)\b/i
+
+export function claimsEdit(text: string): boolean {
+  return CLAIMS_EDIT.test(text)
+}
+
+function sentences(text: string): string[] {
+  return text.split(/(?<=[.!?])\s+|\n+/).filter((part) => part.trim())
+}
+
+/** "Your plan is an Upper/Lower split" when it is not. Suggestions and comparisons are fine. */
+export function misdescribesPlan(text: string, program: ProgramDocument): boolean {
+  return sentences(text).some(
+    (sentence) => DESCRIBES_PLAN.test(sentence) && namesWrongSplit(sentence, program),
+  )
+}
+
+/**
+ * The model's explanation beside applied edits, without sentences that restate the edits or
+ * name a split the plan does not follow. Those facts come from {@link describeAppliedEdits}.
+ */
+export function explanationOnly(
+  text: string | undefined,
+  program: ProgramDocument,
+): string | undefined {
+  if (!text) return undefined
+  const kept = text
+    .split('\n')
+    .map((line) =>
+      sentences(line)
+        .filter((sentence) => !claimsEdit(sentence) && !namesWrongSplit(sentence, program))
+        .join(' '),
+    )
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return kept || undefined
+}

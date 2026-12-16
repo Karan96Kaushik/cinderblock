@@ -13,7 +13,7 @@ export type CoachChip = {
 }
 
 const MAX_CHIPS = 4
-const MAX_LABEL = 40
+export const MAX_CHIP_LABEL = 40
 
 /** Infers the action for a plain-text chip (older Lambdas, or a model that skips the field). */
 export function inferChipAction(label: string): CoachChipAction {
@@ -43,7 +43,7 @@ export function normalizeChips(raw: unknown): CoachChip[] {
       label = typeof row.label === 'string' ? row.label : ''
       action = isAction(row.action) ? row.action : null
     }
-    label = label.trim().slice(0, MAX_LABEL)
+    label = label.trim().slice(0, MAX_CHIP_LABEL)
     if (!label) continue
     const key = label.toLowerCase()
     if (seen.has(key)) continue

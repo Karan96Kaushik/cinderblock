@@ -1,5 +1,6 @@
 import { createProgramTemplate } from '@/lib/program-json/template'
 import type { ProgramDocument } from '@/lib/program-json'
+import { applyPlanGuidance, needsCaution } from '../coach-skills/plan-guidance'
 import { getSplitTemplate } from './splits'
 import { resolveTrainingDays, buildAthleteProfile } from './resolver'
 import type { BcaHints, OnboardingAnswers, ResolvedSlot } from './types'
@@ -51,7 +52,6 @@ export function buildProgramFromOnboarding(
 
   const globalNotes = [
     'Warm up 5–10 minutes before lifting.',
-    'Leave 1–2 reps in reserve on compounds unless noted.',
     'Rest 2–3 min between compounds, 60–90 s on isolation.',
   ]
   if (notes) globalNotes.push(`Injuries, preferences, or goals: ${notes}`)
@@ -59,9 +59,7 @@ export function buildProgramFromOnboarding(
     globalNotes.push(`Train around: ${profile.injuryFlags.join(', ')} — stop if pain spikes.`)
   }
 
-  const exampleExercise = Object.values(workouts)[0]?.exercises[0]?.name ?? 'Main lift'
-
-  return createProgramTemplate({
+  const program = createProgramTemplate({
     name: `Custom ${split.label} (${profile.daysPerWeek}d)`,
     version: '1.0',
     goal: goals,
@@ -75,21 +73,11 @@ export function buildProgramFromOnboarding(
       day7: scheduleDays[6] ?? 'Rest',
     },
     globalNotes,
-    progression: {
-      method: 'Double progression',
-      example: {
-        exercise: exampleExercise,
-        week1: ['Sets at lower rep range'],
-        week2: ['Sets at top of rep range'],
-        week3: ['Add smallest load increase'],
-        nextStep: 'Repeat double progression',
-      },
-    },
-    weeks: {
-      'week1-2': ['Learn movements', 'Leave 2 RIR'],
-      'week3-6': ['Push top of rep ranges', 'Add load when all sets clear'],
-    },
     workouts,
     successMetrics: ['Hit scheduled days', 'Log sets and reps each session'],
   })
+  return applyPlanGuidance(
+    program,
+    needsCaution({ ...profile, injured: profile.injuryFlags.length > 0 }),
+  )
 }

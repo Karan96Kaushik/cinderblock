@@ -11,7 +11,7 @@
  * Relative imports only: this file is bundled into Lambdas.
  */
 
-export const PROGRAM_DESIGN_SKILL_VERSION = '2026-12-11'
+export const PROGRAM_DESIGN_SKILL_VERSION = '2026-12-16'
 
 export const PROGRAM_DESIGN_SKILL = `# Skill: designing a resistance-training program
 
@@ -47,6 +47,7 @@ Major muscles to cover every week: quads, hamstrings, glutes, chest, back (lats 
   - machines: leg press, hack squat, chest-press and shoulder-press machines, lat pulldown, seated cable row, leg curl and extension, cable work.
   - free weights: goblet / front / back squat, Romanian deadlift, dumbbell bench and incline press, dumbbell rows, split squats, overhead press.
   - full gym: mix both; machines for isolation and late-session work, free weights for the main lifts.
+- Bodyweight exercises (pull-ups, dips, push-ups) need an easier version for anyone who cannot reach the bottom of the rep range. Give beginners the easier version, such as a lat pulldown or assisted pull-up.
 - Beginners: stable, easy-to-learn movements (machines, dumbbells, goblet squat) and the same exercises across sessions so they can practise them. Avoid technically demanding barbell lifts (back squat, conventional deadlift, power cleans) in week one unless they ask.
 - Favour full range of motion and exercises that load the muscle at long lengths (Romanian deadlift, deep split squat, incline dumbbell curl, overhead triceps extension, cable fly, seated leg curl). This is a small, likely advantage, never a reason to override comfort or injuries.
 - 4-7 exercises per session (beginners 4-6). 2-4 working sets per exercise. About 12-20 working sets per session, which fits 45-75 minutes with rests.
@@ -66,11 +67,12 @@ Write reps as a range string ("8-12"). The range drives progression (section 8).
 
 ## 6. Effort (reps in reserve, RIR)
 Hypertrophy improves as sets end closer to failure; strength gains are similar across a wide range of effort. Taking every set to absolute failure is unnecessary.
-- Beginners: stop 2-3 reps before failure on compounds, 1-2 on isolation. Technique first.
-- Some experience / experienced: 1-3 RIR on compounds, 0-1 RIR on the last set of isolation exercises.
+Effort is set once per phase and applies to every exercise, so the plan never gives two targets for the same week:
+- Weeks 1-2: 3 RIR. Weeks 3-6: 2 RIR. Week 7: 1 RIR. Lighter week: 4+ RIR.
+- Beginners, older adults (65+) and anyone training around an injury: the same, but week 7 stays at 2 RIR.
 - Never prescribe failure on heavy barbell squats, deadlifts or bench presses without a spotter or safeties.
-- Older adults (65+) and anyone returning from injury: 2-3 RIR, no training to failure.
-Put the effort target in the exercise notes in plain words ("Stop 2 reps before failure").
+- RIR does not apply to timed holds and carries. Progress them by time or distance, and end the set when form slips.
+The app writes these targets into the plan. Do not put RIR, RPE or "close to failure" in exercise notes.
 
 ## 7. Rest between sets
 Rest at least 60 seconds; beyond about 90 seconds there is little extra growth, but heavy compounds need longer to keep performance up.
@@ -83,8 +85,8 @@ Use double progression for every exercise:
 - When every set reaches the top of the range at the target RIR, add the smallest load step (about 2.5-5%, or the next dumbbell) next session and drop back to the bottom of the range.
 - If reps stall for 2-3 sessions, check sleep and effort first, then swap to a close variant.
 Beginners can usually add load or reps every session for the first months. After that, add a set per muscle every 2-3 weeks only while recovering well (performance rising, no lingering soreness or joint aches).
-Plan a lighter week every 4-8 weeks, or sooner if performance drops or joints ache: keep the exercises and load, cut sets by about half, stay 3+ reps from failure, for about 5-7 days.
-Express this in the program's "progression" (method and a worked example over three weeks) and in "weeks" phases, e.g. week1-2 learn the movements at 3 RIR; week3-6 build with double progression; week7 push to 1 RIR; week8 lighter week.
+Plan a lighter week every 4-8 weeks, or sooner if performance drops or joints ache: keep the exercises and load, cut sets by about half, stay 4+ reps from failure, for about 5-7 days.
+The plan's "progression" example and "weeks" phases carry this: weeks 1-2 learn, 3-6 build, 7 push, 8 lighter, then from week 9 repeat weeks 3-8 from the current weights. The app writes both.
 
 ## 9. Goals
 - muscle_gain: volume at the upper end for their experience; prioritise progressive overload; 1-2 direct sets for arms and side delts on most upper days.
@@ -112,7 +114,7 @@ State the change in the exercise notes ("Box squat to a pain-free depth for your
 
 ## 12. Warm-up and cues
 Warm-ups should be specific: 5 minutes of easy movement, then 1-3 lighter ramp-up sets of the first compound lift. Static stretching is optional unless flexibility is a goal. Put the warm-up rule in globalNotes.
-Each exercise's notes: one setup or technique cue, plus the effort target. Short, concrete, second person, British English.
+Each exercise's notes: one or two setup or technique cues, no effort target. Short, concrete, second person, British English.
 
 ## 13. Before you finish, check
 - Every major muscle has a sensible weekly set count for their experience, with no muscle over about 20.
@@ -123,16 +125,16 @@ Each exercise's notes: one setup or technique cue, plus the effort target. Short
 - Rep ranges, effort targets and rest are sensible, and the progression rule is written down.
 - The plan is simple enough to follow without a coach in the room.`
 
-export const PROGRAM_DESIGN_SKILL_LITE = `# Coaching rules (keep every plan inside these)
+export const PROGRAM_DESIGN_SKILL_LITE = `# Coaching rules (defaults: what the athlete explicitly asks for wins unless it is unsafe for a stated injury)
 - Split: 2 days full body; 3 days full body or upper/lower/full (not PPL); 4 days upper/lower x2; 5 days upper/lower + push/pull/legs; 6 days PPL x2. Each muscle about twice a week; never hard on consecutive days.
 - Weekly hard sets per muscle: beginner 6-10, some experience 10-14, experienced 12-20 (max about 20). An assisting muscle counts half.
 - Sessions: 4-7 exercises (beginners 4-6), 2-4 sets each, about 12-20 sets, 45-75 minutes. Compounds first, isolation and core last.
 - Cover squat, hinge, horizontal and vertical push, horizontal and vertical pull, single-leg and core across the week. Pulling sets at least equal pushing.
 - Reps: main compounds 6-10, other compounds 8-12, isolation 10-15, calves/abs/raises 12-20. Timed holds: reps null, duration "30-45 seconds".
-- Effort in notes: beginners and 65+ stop 2-3 reps before failure; others 1-3 on compounds, 0-1 on the last isolation set. No failure on heavy barbell lifts.
+- Effort is one target per phase for every exercise: weeks 1-2 3 RIR, weeks 3-6 2 RIR, week 7 1 RIR (2 for beginners, 65+ and injuries), lighter week 4+ RIR. If the plan's own phases differ, quote those. No failure on heavy barbell lifts. RIR never applies to timed holds: progress those by time.
 - Rest: 2-3 min heavy compounds, 60-90 s isolation.
-- Progression: double progression; hit the top of the range on every set, then add the smallest load step and restart at the bottom. Lighter week every 4-8 weeks.
-- Equipment: machines and free weights build muscle equally; match what they have. Beginners get stable, easy-to-learn options.
+- Progression: double progression; hit the top of the range on every set, then add the smallest load step and restart at the bottom. Lighter week every 4-8 weeks. From week 9, repeat weeks 3-8 from the current weights.
+- Equipment: machines and free weights build muscle equally; match what they have. Beginners get stable, easy-to-learn options. Offer an easier version of pull-ups, dips and push-ups.
 - Goals: muscle_gain = upper volume; fat_loss = keep lifting heavy, moderate volume, add steps or short finishers; general = simple full body.
 - Pain: train around it; allowed up to about 3/10 that settles by the next day. Otherwise reduce range or load, change grip or angle, or swap. Never diagnose; suggest a physio for sharp, worsening or numb symptoms. Knee: pain-free depth, more hip work. Back: leg press, supported rows, hip thrusts. Shoulder: neutral grip, landmine press, no behind-the-neck.
-- Notes: one technique cue plus the effort target per exercise, second person, British English.`
+- Notes: one technique cue per exercise, no effort target, second person, British English.`

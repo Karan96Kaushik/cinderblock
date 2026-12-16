@@ -30,6 +30,7 @@ type AiChatPageProps = {
 
 type BubbleProps = {
   message: AiChatUiMessage
+  hasUnsavedChanges?: boolean
   onChipSelect?: (chip: CoachChip) => void
   isChipAvailable?: (chip: CoachChip) => boolean
   onClarificationSelect?: (option: string) => void
@@ -39,6 +40,7 @@ type BubbleProps = {
 
 function Bubble({
   message,
+  hasUnsavedChanges,
   onChipSelect,
   isChipAvailable,
   onClarificationSelect,
@@ -71,6 +73,7 @@ function Bubble({
         ) : (
           <CoachAssistantBubble
             message={message}
+            hasUnsavedChanges={hasUnsavedChanges}
             onChipSelect={onChipSelect}
             isChipAvailable={isChipAvailable}
             onClarificationSelect={onClarificationSelect}
@@ -290,6 +293,7 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
             <Bubble
               key={message.id}
               message={message}
+              hasUnsavedChanges={hasRevisedPlan}
               onChipSelect={handleChip}
               isChipAvailable={isChipAvailable}
               onClarificationSelect={(option) => void handleSendWithText(option)}

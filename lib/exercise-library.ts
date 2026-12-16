@@ -52,7 +52,7 @@ export const EXERCISE_PRESETS: ExercisePreset[] = [
     name: 'Push-Ups',
     category: 'chest',
     defaultSets: 3,
-    reps: 'Near failure',
+    reps: '8-15',
     muscles: ['Chest', 'Front delts', 'Triceps', 'Core'],
     notes: ['Use full range of motion', 'Chest close to floor', 'Maintain straight body line'],
   },

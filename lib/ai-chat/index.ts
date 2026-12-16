@@ -36,6 +36,7 @@ export {
   coachReplySchema,
   COACH_SAY_MAX,
   parseCoachReply,
+  type CoachIntent,
   type CoachReply,
   type PlanChangeOp,
 } from './coach-reply'
@@ -43,6 +44,15 @@ export { applyPlanChangeOps } from './apply-plan-ops'
 export type { ApplyOpsResult } from './apply-plan-ops'
 export { checkOpsScope } from './scope-ops'
 export type { ScopeOpsResult } from './scope-ops'
+export {
+  evaluateCoachReply,
+  noteOutcome,
+  presentCoachReply,
+  type CoachOutcome,
+  type EditState,
+} from './coach-outcome'
+export { calmReply } from './calm-wording'
+export { describeAppliedEdits, describeWeek } from './coach-summary'
 export { programToCoachContext } from './program-context'
 export { inferChipAction, normalizeChips, COACH_CHIP_ACTIONS } from './chips'
 export type { CoachChip, CoachChipAction } from './chips'

@@ -3,15 +3,20 @@ import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_SCHEMA_VERSION,
   applyPlanChangeOps,
-  checkOpsScope,
+  calmReply,
+  describeAppliedEdits,
+  evaluateCoachReply,
   foldOverflowIntoSummary,
   normalizeChips,
+  noteOutcome,
   planChangeCardsFromOps,
+  presentCoachReply,
   programToCoachContext,
   trimRecentTurns,
   type AiChatMode,
   type ChatTurn,
   type CoachChip,
+  type EditState,
   type PlanChangeCard,
 } from '@/lib/ai-chat'
 import {
@@ -47,6 +52,13 @@ export type AiChatUiMessage = {
   role: ChatRoleUi
   content: string
   streaming?: boolean
+  /** The coach's reservation about something it did as asked. */
+  advice?: string
+  /** What happened to this reply's edits, and what was left out. */
+  editState?: EditState
+  note?: string
+  /** Unsaved edits from earlier replies existed when this reply arrived. */
+  hadDraft?: boolean
   detail?: string
   changeCards?: PlanChangeCard[]
   chips?: CoachChip[]
@@ -189,7 +201,7 @@ export type SaveDraftResult =
   | { ok: true; plan: ProgramDocument; programId: string }
   | {
       ok: false
-      reason: 'validation_failed' | 'client_validation_failed' | 'scope_rejected' | 'auth'
+      reason: 'validation_failed' | 'client_validation_failed' | 'auth'
       message: string
       validatorErrors?: ProgramIssue[]
     }
@@ -315,7 +327,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       abortRef.current = controller
 
       try {
-        const reply = await requestAiCoach({
+        const rawReply = await requestAiCoach({
           mode: session.mode,
           runningSummary,
           programContext,
@@ -323,38 +335,38 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
           newMessage,
           signal: controller.signal,
         })
+        const reply = calmReply(rawReply, newMessage)
 
-        if (reply.runningSummary?.trim()) {
+        const outcome = evaluateCoachReply({
+          mode: session.mode,
+          userMessage: newMessage,
+          recentTurns: trimmed.recentTurns.slice(0, -1),
+          program: programBeforeTurn,
+          reply,
+        })
+        const applied = outcome.status === 'applied'
+        const rejected = outcome.status === 'rejected'
+        const changeCards = applied
+          ? planChangeCardsFromOps(outcome.ops, `turn-${Date.now()}`, outcome.program)
+          : undefined
+        undoSnapshot.turnOps = changeCards ?? []
+
+        const unused = reply.changes.length > 0 && !applied
+
+        // An unused reply may record decisions that never happened, so keep the old summary.
+        if (!unused && reply.runningSummary?.trim()) {
           runningSummary = reply.runningSummary.trim()
         }
 
-        let nextProgram = session.programDraft
-        let hasProgramChanges = session.hasProgramChanges
-        const changeCards = planChangeCardsFromOps(reply.changes, `turn-${Date.now()}`)
-        undoSnapshot.turnOps = changeCards
+        // The coach wrote its message before the edits were applied, so anything about the
+        // plan is written by the app from the outcome instead.
+        const shown = presentCoachReply(outcome, reply, programBeforeTurn)
+        const chips = shown.chips ?? normalizeChips(reply.chips)
 
-        const scope = checkOpsScope({
-          mode: session.mode,
-          userMessage: newMessage,
-          changes: reply.changes,
-        })
-
-        let scopeMessage: string | null = null
-        if (!scope.ok && reply.changes.length > 0) {
-          scopeMessage = `${scope.reason}\n\n${scope.extraChanges.map((line) => `- ${line}`).join('\n')}`
-          nextProgram = programBeforeTurn
-        } else if (reply.changes.length > 0) {
-          const applied = applyPlanChangeOps(programBeforeTurn, reply.changes)
-          if (!applied.ok) {
-            scopeMessage = applied.issues.map((issue) => issue.message).join('\n')
-            nextProgram = programBeforeTurn
-          } else {
-            nextProgram = applied.program
-            hasProgramChanges = true
-          }
+        const assistantTurn: ChatTurn = {
+          role: 'assistant',
+          content: noteOutcome(shown, outcome),
         }
-
-        const assistantTurn: ChatTurn = { role: 'assistant', content: reply.say }
         const afterAssistant = [...trimmed.recentTurns, assistantTurn]
         const finalTrim = trimRecentTurns(afterAssistant)
         runningSummary = foldOverflowIntoSummary(runningSummary, finalTrim.overflow)
@@ -362,9 +374,12 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         updateSession({
           runningSummary,
           recentTurns: finalTrim.recentTurns,
-          programDraft: nextProgram,
-          hasProgramChanges,
-          chatHistoryFull: [...nextHistory, assistantTurn],
+          programDraft: applied ? outcome.program : programBeforeTurn,
+          hasProgramChanges: applied || session.hasProgramChanges,
+          chatHistoryFull: [
+            ...nextHistory,
+            { role: 'assistant', content: [shown.content, shown.note].filter(Boolean).join('\n\n') },
+          ],
         })
 
         setMessages((prev) => {
@@ -373,26 +388,25 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
           if (last?.role === 'assistant') {
             copy[copy.length - 1] = {
               ...last,
-              content: reply.say,
+              content: shown.content,
               streaming: false,
-              detail: reply.detail,
-              changeCards:
-                scope.ok && reply.changes.length > 0 ? changeCards : undefined,
-              chips: normalizeChips(reply.chips),
-              clarification: reply.needsClarification,
+              advice: shown.advice,
+              editState: shown.editState,
+              note: shown.note,
+              hadDraft: session.hasProgramChanges,
+              detail: shown.detail,
+              changeCards,
+              // Save and Undo would act on an earlier turn's edits here.
+              chips: applied
+                ? chips
+                : chips.filter((chip) => chip.action !== 'save' && chip.action !== 'revert'),
+              clarification: shown.clarification,
             }
-          }
-          if (scopeMessage) {
-            copy.push({
-              id: `sys-${Date.now()}`,
-              role: 'system',
-              content: scopeMessage,
-            })
           }
           return copy
         })
 
-        if (!scopeMessage) {
+        if (!rejected) {
           setCheckpoint(undoSnapshot)
         }
         return true
@@ -454,31 +468,6 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         }
       }
 
-      const recentUser = session.chatHistoryFull
-        .filter((turn) => turn.role === 'user')
-        .slice(-4)
-        .map((turn) => turn.content)
-      const lastUser = recentUser[recentUser.length - 1] ?? ''
-      const scope = checkOpsScope({
-        mode: session.mode,
-        userMessage: lastUser,
-        changes: [],
-        recentUserMessages: recentUser,
-      })
-      if (!scope.ok && session.mode === 'discuss') {
-        const validatorErrors: ProgramIssue[] = [
-          {
-            severity: 'error',
-            path: 'scope',
-            code: 'overreach',
-            message: scope.reason,
-          },
-        ]
-        const failure = { validatorErrors, message: scope.reason }
-        setHardFailure(failure)
-        return { ok: false, reason: 'scope_rejected', message: scope.reason, validatorErrors }
-      }
-
       const isCreate = session.mode === 'create'
       const programId = isCreate
         ? slugProgramId(clientValidation.data.name)
@@ -515,68 +504,67 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     }
   }, [canSave, session, updateSession, userId])
 
-  const undoChangeCard = useCallback(
-    (messageId: string, cardId: string) => {
-      if (!checkpoint) return
+  /** Re-applies the latest turn with one card switched on or off. */
+  const setCardAccepted = useCallback(
+    (messageId: string, cardId: string, accepted: boolean) => {
+      // The checkpoint only covers the latest turn, so older cards cannot be toggled.
+      if (!checkpoint?.turnOps.some((card) => card.id === cardId)) return
 
-      let nextCards: PlanChangeCard[] | undefined
-      setMessages((prev) =>
-        prev.map((message) => {
-          if (message.id !== messageId || !message.changeCards) return message
-          const cards = message.changeCards.map((card) =>
-            card.id === cardId ? { ...card, accepted: false } : card,
-          )
-          nextCards = cards
-          return { ...message, changeCards: cards }
-        }),
+      const message = messagesRef.current.find((item) => item.id === messageId)
+      const cards = message?.changeCards?.map((card) => (card.id === cardId ? { ...card, accepted } : card))
+      if (!message || !cards) return
+
+      const next = applyPlanChangeOps(
+        checkpoint.programBeforeTurn,
+        cards.filter((card) => card.accepted).map((card) => card.op),
       )
+      if (!next.ok) {
+        setError('That change depends on another one in this reply, so it could not be switched on its own.')
+        return
+      }
 
-      const acceptedOps =
-        nextCards?.filter((card) => card.accepted).map((card) => card.op) ?? []
+      // Keep the message, and what the coach remembers of it, in step with the cards.
+      const content = describeAppliedEdits(
+        next.program,
+        cards.filter((card) => card.accepted).map((card) => card.op),
+      )
+      const rewrite = (turns: ChatTurn[]): ChatTurn[] => {
+        const index = turns
+          .map((turn) => turn.role === 'assistant' && turn.content.startsWith(message.content))
+          .lastIndexOf(true)
+        return turns.map((turn, i) =>
+          i === index
+            ? { ...turn, content: turn.content.replace(message.content, () => content) }
+            : turn,
+        )
+      }
 
-      const next =
-        acceptedOps.length > 0
-          ? applyPlanChangeOps(checkpoint.programBeforeTurn, acceptedOps)
-          : { ok: true as const, program: checkpoint.programBeforeTurn }
-      if (!next.ok) return
-
-      updateSession({
+      setError(null)
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === messageId ? { ...item, content, changeCards: cards } : item,
+        ),
+      )
+      setSession((prev) => ({
+        ...prev,
+        recentTurns: rewrite(prev.recentTurns),
+        chatHistoryFull: rewrite(prev.chatHistoryFull),
         programDraft: next.program,
         hasProgramChanges:
-          acceptedOps.length > 0 ||
           JSON.stringify(next.program) !== JSON.stringify(baselineProgramRef.current),
-      })
+      }))
     },
-    [checkpoint, updateSession],
+    [checkpoint],
+  )
+
+  const undoChangeCard = useCallback(
+    (messageId: string, cardId: string) => setCardAccepted(messageId, cardId, false),
+    [setCardAccepted],
   )
 
   const acceptChangeCard = useCallback(
-    (messageId: string, cardId: string) => {
-      if (!checkpoint) return
-
-      let nextCards: PlanChangeCard[] | undefined
-      setMessages((prev) =>
-        prev.map((message) => {
-          if (message.id !== messageId || !message.changeCards) return message
-          const cards = message.changeCards.map((card) =>
-            card.id === cardId ? { ...card, accepted: true } : card,
-          )
-          nextCards = cards
-          return { ...message, changeCards: cards }
-        }),
-      )
-
-      const acceptedOps = nextCards?.filter((card) => card.accepted).map((card) => card.op) ?? []
-
-      const applied = applyPlanChangeOps(checkpoint.programBeforeTurn, acceptedOps)
-      if (!applied.ok) return
-
-      updateSession({
-        programDraft: applied.program,
-        hasProgramChanges: true,
-      })
-    },
-    [checkpoint, updateSession],
+    (messageId: string, cardId: string) => setCardAccepted(messageId, cardId, true),
+    [setCardAccepted],
   )
 
   const reportIssue = useCallback(async () => {

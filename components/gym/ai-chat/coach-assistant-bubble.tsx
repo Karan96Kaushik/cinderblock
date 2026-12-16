@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 
 type CoachAssistantBubbleProps = {
   message: AiChatUiMessage
+  hasUnsavedChanges?: boolean
   onChipSelect?: (chip: CoachChip) => void
   /** Hides action chips whose action cannot run right now (e.g. Save with no changes). */
   isChipAvailable?: (chip: CoachChip) => boolean
@@ -17,6 +18,7 @@ type CoachAssistantBubbleProps = {
 
 export function CoachAssistantBubble({
   message,
+  hasUnsavedChanges,
   onChipSelect,
   isChipAvailable,
   onClarificationSelect,
@@ -32,7 +34,26 @@ export function CoachAssistantBubble({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-foreground">{message.content}</p>
+      <p className="text-sm text-foreground whitespace-pre-wrap">{message.content}</p>
+
+      {message.editState === 'blocked' ? (
+        <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          Not applied{message.hadDraft ? ' · your earlier draft is unchanged' : ''}
+        </p>
+      ) : null}
+
+      {message.note ? (
+        <p className="border-l-2 border-neon-orange/50 pl-2.5 text-sm text-foreground whitespace-pre-wrap">
+          {message.note}
+        </p>
+      ) : null}
+
+      {message.advice ? (
+        <p className="border-l-2 border-neon-yellow/50 pl-2.5 text-sm text-muted-foreground">
+          <span className="text-foreground">My advice: </span>
+          {message.advice}
+        </p>
+      ) : null}
 
       {message.detail ? (
         <div>
@@ -55,6 +76,8 @@ export function CoachAssistantBubble({
       {message.changeCards ? (
         <CoachChangeCards
           cards={message.changeCards}
+          unsaved={hasUnsavedChanges}
+          partial={message.editState === 'partial'}
           onAccept={(cardId) => onAcceptChange?.(cardId)}
           onUndo={(cardId) => onUndoChange?.(cardId)}
         />
