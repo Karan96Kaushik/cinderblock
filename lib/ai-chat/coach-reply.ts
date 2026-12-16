@@ -196,7 +196,7 @@ export const coachReplyJsonSchema = {
     chips: {
       type: 'array',
       description:
-        '2–4 short next-step suggestions. action "send" sends the label as the next user message; "save", "revert" and "view_plan" run that app action directly.',
+        '2–4 short next-step suggestions. action "send" sends the label as the next user message; "save" and "view_plan" run that app action directly.',
       items: {
         type: 'object',
         additionalProperties: false,

@@ -1,5 +1,5 @@
 import type { ProgramDocument } from '../program-json'
-import { applyPlanChangeOps, resolveWorkoutKey } from './apply-plan-ops'
+import { applyPlanChangeOps } from './apply-plan-ops'
 import { MAX_CHIP_LABEL, normalizeChips, type CoachChip } from './chips'
 import type { CoachReply, PlanChangeOp } from './coach-reply'
 import {
@@ -7,14 +7,26 @@ import {
   countTrainingDays,
   describeAppliedEdits,
   describeWeek,
+  scheduledWorkouts,
   explanationOnly,
+  missedSplit,
   misdescribesPlan,
 } from './coach-summary'
 import { explicitRequests, findContradiction, unmetRequests } from './explicit-requests'
-import { answersClarification, ASKED_NOTE, askedForDays, isQuestion, isStatement } from './message-kind'
+import {
+  answersClarification,
+  ASKED_NOTE,
+  askedForDays,
+  isPlainQuestion,
+  isQuestion,
+  isStatement,
+  needsNoAction,
+  statedWeekLength,
+  wantsControl,
+} from './message-kind'
 import type { AiChatMode, ChatTurn } from './parse-sentinels'
 import { formatPlanChangeOp } from './plan-diff'
-import { checkOpsScope } from './scope-ops'
+import { checkOpsScope, keepsWholePlan, offLimitsOps } from './scope-ops'
 
 /**
  * What actually happens to the plan when a coach reply is applied. The Lambda uses this to
@@ -35,6 +47,12 @@ export type CoachOutcome =
     }
   /** The request is contradictory or unclear: nothing is edited until the user answers. */
   | { status: 'needs_answer'; clarification: NonNullable<CoachReply['needsClarification']> }
+  /** The user said no or thanks, so the plan stays and nothing is asked again. */
+  | { status: 'declined' }
+  /** The user asked for something the app's own buttons do. */
+  | { status: 'use_control'; control: 'undo' | 'save' }
+  /** The user said to leave the plan alone, but the coach sent edits. */
+  | { status: 'needs_confirmation'; about: 'keep_plan' }
   /** No edits and none expected: an answer, or a clarifying question. */
   | { status: 'no_changes'; unbacked?: UnbackedClaim[] }
   /** The user asked for an edit but the coach listed none, or none that change anything. */
@@ -61,6 +79,9 @@ export function evaluateCoachReply(args: {
 }): CoachOutcome {
   const { mode, userMessage, program, reply, recentTurns = [] } = args
 
+  if (mode === 'discuss' && needsNoAction(userMessage, recentTurns)) return { status: 'declined' }
+  const control = mode === 'discuss' ? wantsControl(userMessage) : null
+  if (control) return { status: 'use_control', control }
   if (reply.needsClarification && reply.changes.length > 0) {
     return { status: 'needs_answer', clarification: reply.needsClarification }
   }
@@ -79,6 +100,12 @@ export function evaluateCoachReply(args: {
     if (reply.intent === 'information' || statement) {
       return { status: 'needs_confirmation', about: 'information' }
     }
+    if (reply.changes.length > 0 && keepsWholePlan(userMessage)) {
+      return { status: 'needs_confirmation', about: 'keep_plan' }
+    }
+    if (reply.changes.length > 0 && isPlainQuestion(userMessage)) {
+      return { status: 'needs_confirmation', about: 'question', isQuestion: true }
+    }
   }
 
   if (reply.changes.length === 0) {
@@ -95,10 +122,12 @@ export function evaluateCoachReply(args: {
   const requests = explicitRequests(reply.requests, userMessage, recentTurns)
   // Meeting "5 chest exercises, legs on their own" means touching exercises nobody named.
   const reshapes = reply.intent === 'edit' && requests.some((request) => request.kind !== 'other')
+  const kept = offLimitsOps(userMessage, reply.changes, program, reply.intent === 'restructure')
+  const allowed = reply.changes.filter((op) => !kept.includes(op))
   const scope = checkOpsScope({
     mode,
     userMessage,
-    changes: reply.changes,
+    changes: allowed,
     intent: reshapes ? 'restructure' : reply.intent,
     program,
     recentUserMessages: recentTurns
@@ -106,13 +135,10 @@ export function evaluateCoachReply(args: {
       .slice(-3)
       .map((turn) => turn.content),
   })
-  const describe = (op: PlanChangeOp) => {
-    const key = resolveWorkoutKey(program, op.workout)
-    return formatPlanChangeOp({ ...op, workout: key ? program.workouts[key]!.name : op.workout })
-  }
+  const describe = (op: PlanChangeOp) => formatPlanChangeOp(op, program, true)
 
-  const skipped: string[] = []
-  let ops = reply.changes
+  const skipped = kept.map((op) => `${describe(op)}. You asked me to leave this alone.`)
+  let ops = allowed
   if (!scope.ok) {
     if (scope.kind === 'not_an_edit') {
       return { status: 'needs_confirmation', about: 'question', isQuestion: isQuestion(userMessage) }
@@ -120,7 +146,7 @@ export function evaluateCoachReply(args: {
     if (scope.kind === 'too_many') {
       return { status: 'rejected', stage: 'scope', reason: scope.reason }
     }
-    skipped.push(...scope.extraOps.map((op) => `${describe(op)}: you didn't ask for this.`))
+    skipped.push(...scope.extraOps.map((op) => `${describe(op)}. You didn't ask for this.`))
     ops = ops.filter((op) => !scope.extraOps.includes(op))
   }
 
@@ -131,7 +157,7 @@ export function evaluateCoachReply(args: {
     const index = applied.failedAt
     const op = index === undefined ? undefined : ops[index]
     const detail = applied.issues.map((issue) => issue.message).join('\n')
-    const failure = op ? `${describe(op)}: ${detail}` : detail
+    const failure = op ? `${describe(op)}. ${detail}` : detail
     if (!op || allOrNothing || ops.length === 1) {
       return { status: 'rejected', stage: 'apply', reason: [...skipped, failure].join('\n') }
     }
@@ -158,8 +184,37 @@ export function evaluateCoachReply(args: {
     program: applied.program,
     ops: applied.applied,
     skipped,
-    unmet: unmetRequests(applied.program, requests),
+    unmet: [
+      ...unmetRequests(applied.program, requests),
+      ...unmetWeek(userMessage, program, applied.program, reply),
+    ],
   }
+}
+
+/** Ways the finished week differs from the one asked for. */
+function unmetWeek(
+  message: string,
+  before: ProgramDocument,
+  after: ProgramDocument,
+  reply: Pick<CoachReply, 'intent' | 'changes'>,
+): string[] {
+  const unmet: string[] = []
+  const emptyBefore = scheduledWorkouts(before).filter((item) => item.exercises.length === 0)
+  for (const { name, exercises } of scheduledWorkouts(after)) {
+    if (exercises.length === 0 && !emptyBefore.some((item) => item.name === name)) {
+      unmet.push(`${name} has no exercises left but is still in your week`)
+    }
+  }
+  if (reply.intent === 'restructure' || reply.changes.some((op) => op.op === 'schedule')) {
+    const wanted = statedWeekLength(message)
+    const days = countTrainingDays(after)
+    if (wanted !== null && wanted !== days) {
+      unmet.push(`it has ${days} training day${days === 1 ? '' : 's'}, and you asked for ${wanted}`)
+    }
+  }
+  const split = reply.intent === 'restructure' ? missedSplit(message, after) : null
+  if (split) unmet.push(`the week doesn't follow the ${split} you asked for`)
+  return unmet
 }
 
 /** What happened to the edits in a reply. Absent when there were none to make. */
@@ -223,6 +278,24 @@ export function presentCoachReply(
             .join('\n\n') || undefined,
       }
     }
+    case 'declined': {
+      const say = reply.say.trim()
+      const usable =
+        !reply.changes?.length &&
+        say !== '' &&
+        !say.includes('?') &&
+        !claimsEdit(say) &&
+        !misdescribesPlan(say, programBefore)
+      return { content: usable ? say : "No problem. I've left your plan as it is.", chips: [] }
+    }
+    case 'use_control':
+      return {
+        content:
+          outcome.control === 'save'
+            ? 'Tap Save below the chat to keep your draft. The button appears when you have edits that are not saved yet.'
+            : "Tap Undo next to the edit you want to reverse. If it's already saved, you can go back to an earlier version from the version history, which is in the details of any past workout.",
+        chips: [],
+      }
     case 'needs_answer':
       return {
         content: 'One quick question before I change anything.',
@@ -247,14 +320,24 @@ export function presentCoachReply(
           ],
         }
       }
-      if (outcome.about === 'question') {
+      if (outcome.about === 'question' || outcome.about === 'keep_plan') {
         const answer = [reply.say, reply.detail]
           .map((text) => explanationOnly(text, programBefore))
           .filter(Boolean)
           .join('\n\n')
-        const why = outcome.isQuestion
-          ? 'You asked a question, so I left your plan as it is.'
-          : "I wasn't sure you wanted a change, so I left your plan as it is."
+        const why =
+          outcome.about === 'keep_plan'
+            ? 'You asked me not to change anything, so I left your plan as it is.'
+            : outcome.isQuestion
+              ? 'You asked a question, so I left your plan as it is.'
+              : "I wasn't sure you wanted a change, so I left your plan as it is."
+        if (outcome.about === 'keep_plan') {
+          return {
+            content: [answer, why].filter(Boolean).join('\n\n'),
+            editState: 'blocked',
+            chips: [],
+          }
+        }
         return {
           content: [answer, `${why} Want me to make a change?`].filter(Boolean).join('\n\n'),
           editState: 'blocked',

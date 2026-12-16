@@ -51,7 +51,7 @@ describe('message for applied edits', () => {
       changes: [SWAPS[0]!, op({ op: 'schedule', day: 'day3', scheduleWorkout: 'Rest' })],
     }, 'Restructure my plan to 2 days a week')
     expect(shown.content).toBe(
-      "I've drafted 1 swap in Push A, plus 1 schedule change. Your week would be 2 training days: Day 1 Push A, Day 2 Pull A.",
+      "I've drafted 1 swap in Push A, plus 1 schedule change. Your week would be 2 training days: Push A on Monday, Pull A on Tuesday.",
     )
   })
 
@@ -79,7 +79,7 @@ describe('replies without edits', () => {
       say: "I've changed it. Your plan is an Upper/Lower split.",
     })
     expect(shown.note).toBe(
-      "No changes were made to your plan in this reply. Correction: your plan doesn't follow that split. It has 3 training days: Day 1 Push A, Day 2 Pull A, Day 3 Legs A + Run.",
+      "No changes were made to your plan in this reply. Correction: your plan doesn't follow that split. It has 3 training days: Push A on Monday, Pull A on Tuesday, Legs A + Run on Wednesday.",
     )
   })
 

@@ -80,17 +80,23 @@ export async function requestCoachReply(args: {
 function describeProblem(outcome: CoachOutcome, reply: CoachReply): string | null {
   if (outcome.status === 'rejected') return outcome.reason
   if (outcome.status === 'applied' && outcome.skipped.length > 0) {
-    return `Some edits had to be left out:\n${outcome.skipped.join('\n')}\nFix the names, and drop anything the user did not ask for.`
+    return `Some edits had to be left out:\n${outcome.skipped.join('\n')}\nFix the names, and drop anything the user did not ask for or said to leave alone.`
   }
   if (outcome.status === 'applied' && outcome.unmet.length > 0) {
     return `The edits do not give the user what they explicitly asked for: ${outcome.unmet.join('; ')}. Follow the request exactly. If you have a reservation, put it in concern instead of changing the request.`
+  }
+  if (outcome.status === 'declined' && reply.changes.length > 0) {
+    return 'The user said no or thanks and did not ask for a change. Use intent "question", changes: [] and a short acknowledgement with no question.'
   }
   if (outcome.status === 'needs_confirmation') {
     if (outcome.about === 'days') {
       return `These edits change the week from ${outcome.from} to ${outcome.to} training days, which the user did not ask for. Keep exactly ${outcome.from} training days.`
     }
+    if (outcome.about === 'keep_plan') {
+      return 'The user said not to change anything. Answer in say with intent "question" and changes: [].'
+    }
     if (outcome.about === 'question') {
-      return 'You classified this as a question but listed changes. If the user asked for a change, use intent "edit" or "restructure". If not, answer in say and return changes: [].'
+      return 'The user asked a question, but you listed changes. Answer it in say with intent "question" and changes: []. If a change would help, offer it in one short question.'
     }
     // A reply that already just acknowledges is fine as it is.
     if (reply.intent === 'information' && reply.changes.length === 0) return null

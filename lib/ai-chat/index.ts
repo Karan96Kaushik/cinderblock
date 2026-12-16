@@ -40,6 +40,7 @@ export {
   type CoachReply,
   type PlanChangeOp,
 } from './coach-reply'
+export { replayEdits } from './edit-history'
 export { applyPlanChangeOps } from './apply-plan-ops'
 export type { ApplyOpsResult } from './apply-plan-ops'
 export { checkOpsScope } from './scope-ops'

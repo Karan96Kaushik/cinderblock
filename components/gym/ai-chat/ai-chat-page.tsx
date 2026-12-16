@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ChevronLeft, FileText, Loader2, Save, Send, Sparkles, Undo2, X } from 'lucide-react'
+import { ChevronLeft, FileText, Loader2, Save, Send, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useActiveProgram } from '@/hooks/use-active-program'
 import { useWorkoutAIChat, type AiChatUiMessage } from '@/hooks/useWorkoutAIChat'
@@ -34,8 +34,8 @@ type BubbleProps = {
   onChipSelect?: (chip: CoachChip) => void
   isChipAvailable?: (chip: CoachChip) => boolean
   onClarificationSelect?: (option: string) => void
-  onAcceptChange?: (cardId: string) => void
-  onUndoChange?: (cardId: string) => void
+  editsLocked?: boolean
+  onToggleEdits?: (cardIds: string[], accepted: boolean) => void
 }
 
 function Bubble({
@@ -44,8 +44,8 @@ function Bubble({
   onChipSelect,
   isChipAvailable,
   onClarificationSelect,
-  onAcceptChange,
-  onUndoChange,
+  editsLocked,
+  onToggleEdits,
 }: BubbleProps) {
   if (message.role === 'system') {
     return (
@@ -77,8 +77,8 @@ function Bubble({
             onChipSelect={onChipSelect}
             isChipAvailable={isChipAvailable}
             onClarificationSelect={onClarificationSelect}
-            onAcceptChange={onAcceptChange}
-            onUndoChange={onUndoChange}
+            editsLocked={editsLocked}
+            onToggleEdits={onToggleEdits}
           />
         )}
       </div>
@@ -151,9 +151,8 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   // Prewritten prompts are only relevant to the current turn — show each one
   // only when the action it represents actually applies right now.
   const showViewPlan = Boolean(planDraft.trim())
-  const showRevert = chat.canRevert
   const showSave = hasRevisedPlan && chat.canSave
-  const showAnyPrompt = showViewPlan || showRevert || showSave
+  const showAnyPrompt = showViewPlan || showSave
 
   const title = 'Discuss with AI'
   const placeholder = 'Ask anything, or say what to change…'
@@ -173,14 +172,12 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
   /** Action chips run locally; only "send" chips go back to the coach. */
   function handleChip(chip: CoachChip) {
     if (chip.action === 'save') void handleSave()
-    else if (chip.action === 'revert') chat.revertLastChanges()
     else if (chip.action === 'view_plan') openPlanPreview()
     else void handleSendWithText(chip.label)
   }
 
   function isChipAvailable(chip: CoachChip): boolean {
     if (chip.action === 'save') return showSave && !saveSuccess
-    if (chip.action === 'revert') return showRevert
     if (chip.action === 'view_plan') return showViewPlan
     return true
   }
@@ -297,8 +294,8 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
               onChipSelect={handleChip}
               isChipAvailable={isChipAvailable}
               onClarificationSelect={(option) => void handleSendWithText(option)}
-              onAcceptChange={(cardId) => chat.acceptChangeCard(message.id, cardId)}
-              onUndoChange={(cardId) => chat.undoChangeCard(message.id, cardId)}
+              editsLocked={chat.isStreaming || chat.isSaving}
+              onToggleEdits={(cardIds, accepted) => chat.setCardsAccepted(message.id, cardIds, accepted)}
             />
           ))}
 
@@ -380,18 +377,6 @@ export function AiChatPage({ mode, onBack, onSaved, onRequestLogin }: AiChatPage
                 {hasUnseenRevision && (
                   <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-neon-orange animate-pulse" />
                 )}
-              </button>
-            )}
-            {showRevert && (
-              <button
-                type="button"
-                onClick={chat.revertLastChanges}
-                data-haptic="selection"
-                title="Revert last changes"
-                className="shrink-0 min-h-[32px] px-3 rounded-full font-mono text-[11px] font-bold tracking-widest uppercase transition-colors inline-flex items-center gap-1.5 border border-border text-muted-foreground hover:text-neon-orange hover:border-neon-orange/40"
-              >
-                <Undo2 className="w-3 h-3" />
-                Revert
               </button>
             )}
             {showSave && (

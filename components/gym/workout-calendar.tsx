@@ -1,6 +1,7 @@
 import { DayPicker } from 'react-day-picker'
 import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { phaseLabel } from '@/lib/program-json/week'
 import { cn } from '@/lib/utils'
 import { getWorkoutDotColorClass, program, REST_DAY_KEY } from '@/lib/program'
 import { getRunsForDate, type RunSessionLog } from '@/lib/running'
@@ -252,7 +253,7 @@ export function WorkoutCalendar({
             {Object.entries(program.weeks).map(([range, tips]) => (
               <div key={range}>
                 <span className="font-sans text-xs font-bold text-foreground uppercase tracking-wider">
-                  {range}
+                  {phaseLabel(range)}
                 </span>
                 <ul className="mt-1.5 space-y-1">
                   {(tips as string[]).map((tip, i) => (

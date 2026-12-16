@@ -4,6 +4,7 @@
  * is one tap and specific enough that the coach rarely needs to ask "which one?".
  */
 import type { ProgramDocument } from '../program-json/types'
+import { workoutsInOrder } from '../program-json/week'
 
 export type StarterGroup = 'today' | 'adjust' | 'learn'
 
@@ -61,7 +62,7 @@ export function todaysWorkout(program: ProgramDocument, now = new Date()): strin
 export function planExercises(program: ProgramDocument): Array<{ name: string; workout: string }> {
   const seen = new Set<string>()
   const out: Array<{ name: string; workout: string }> = []
-  for (const workout of Object.values(program.workouts ?? {})) {
+  for (const [, workout] of workoutsInOrder(program)) {
     for (const exercise of workout.exercises) {
       const key = exercise.name.trim().toLowerCase()
       if (seen.has(key)) continue

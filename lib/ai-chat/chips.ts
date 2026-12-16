@@ -1,10 +1,11 @@
 /**
  * Coach reply chips. A chip either sends its label as the next message, or runs a
- * local action (save, revert, view plan) straight away without another model call.
+ * local action (save, view plan) straight away without another model call.
+ * Undo is not a chip: each edit in the list has its own.
  * Relative imports only: this file is bundled into the ai-chat Lambda.
  */
 
-export const COACH_CHIP_ACTIONS = ['send', 'save', 'revert', 'view_plan'] as const
+export const COACH_CHIP_ACTIONS = ['send', 'save', 'view_plan'] as const
 export type CoachChipAction = (typeof COACH_CHIP_ACTIONS)[number]
 
 export type CoachChip = {
@@ -19,7 +20,6 @@ export const MAX_CHIP_LABEL = 40
 export function inferChipAction(label: string): CoachChipAction {
   const text = label.trim().toLowerCase()
   if (/^save\b/.test(text)) return 'save'
-  if (/^(revert|undo)\b/.test(text)) return 'revert'
   if (/^(view|show|see|open)\b.*\b(plan|draft|program)\b/.test(text)) return 'view_plan'
   return 'send'
 }
@@ -44,7 +44,8 @@ export function normalizeChips(raw: unknown): CoachChip[] {
       action = isAction(row.action) ? row.action : null
     }
     label = label.trim().slice(0, MAX_CHIP_LABEL)
-    if (!label) continue
+    // Coaches deployed before this change still suggest "Undo that".
+    if (!label || /^(?:undo|revert)\b/i.test(label)) continue
     const key = label.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)

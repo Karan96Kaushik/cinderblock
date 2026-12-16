@@ -12,7 +12,7 @@ const VERBS =
 /** An instruction at the start of a clause, or a phrase that asks for something. */
 const REQUEST = new RegExp(
   [
-    `(?:^|[.!;:,\\n–—-]\\s*|\\b(?:so|please|then|just)\\s+)(?:${VERBS})\\b`,
+    `(?:^|[.!?;:,\\n–—-]\\s*|\\b(?:so|please|then|just)\\s+)(?:${VERBS})\\b`,
     `\\b(?:can|could|would|will) (?:you|we)\\b`,
     `\\bplease\\b`,
     `\\bI(?:['’]d| would) (?:like|love|prefer|rather)\\b`,
@@ -27,23 +27,91 @@ const REQUEST = new RegExp(
 const STATEMENT =
   /^\s*(?:(?:btw|by the way|fyi|just so you know|for (?:your )?(?:info|information|context|reference)|also|oh|hi|hey|ok|okay|so|actually|note)\b[\s,:.!-]*)*(?:I|I['’](?:m|ve|ll)|my|we|we['’](?:re|ve)|the|it|it['’]s|this|there)\b/i
 
+/** The same kind of news without "I" or "my" up front: "Training for a marathon in April". */
+const NEWS = new RegExp(
+  [
+    `(?:just|recently) (?:started|joined|got|had|turned|finished|hurt|injured|came|moved)\\b`,
+    `(?:hurt|injured|tweaked|pulled|strained|sprained|broke) my\\b`,
+    `training for\\b`,
+    `(?:been|feels?|feeling)\\b`,
+    `(?:lost|gained|put on) \\d`,
+    `(?:(?:sharp|bad|some|slight|mild) )?(?:pain|ache|aching|soreness) in\\b`,
+    `no (?!more\\b)[^.?!,]+ (?:at (?:my|the|home)|available|here)\\b`,
+  ]
+    .map((pattern) => `^\\s*${pattern}`)
+    .join('|'),
+  'i',
+)
+
 /** True for "Btw, I do two muscle groups in a day": the user tells us something and asks for nothing. */
 export function isStatement(message: string): boolean {
-  return STATEMENT.test(message) && !message.includes('?') && !REQUEST.test(message)
+  return (STATEMENT.test(message) || NEWS.test(message)) && !message.includes('?') && !REQUEST.test(message)
 }
+
+const QUESTION_WORDS =
+  "why|what(?! I (?:want|need)\\b)|how|which|who|(?:when|where)(?:['’]s)?(?= (?:do|does|did|should|is|are|will|can)\\b)|is|are|am|does|did|should|do (?=(?:I|you|we|they|my|the|these|those)\\b)"
+/** "Explain", "show me my plan", "I want to know why": asking for words, not for edits. */
+const TELL_ME =
+  "(?:please )?(?:(?:can|could|would|will) you (?:please )?)?(?:explain|tell me|describe|remind me|show me (?:my|the|what|how|why|today)\\b)|I(?:['’]d| would)? (?:want|need|like|love) to (?:know|understand)"
+
+const GREETING = '^\\s*(?:(?:hi|hey|hello|ok|okay|so|and|but|also|btw|by the way)\\b[\\s,:.!-]*)*'
+const ASKS = new RegExp(`${GREETING}(?:(?:${QUESTION_WORDS}|can I)(?:\\b|(?<= ))|(?:${TELL_ME}))`, 'i')
+const LEAD = new RegExp(`${GREETING}(?:${TELL_ME})`, 'i')
+/** Worded as questions, but they suggest a change. */
+const SUGGESTS =
+  /\b(?:how about|what about|what if|why (?:not|don['’]?t)|is it possible|is there (?:a|any) way|(?:do you|would you) mind)\b/i
+const AND_DO = new RegExp(`\\band (?:then |also )?(?:${VERBS})\\b`, 'i')
 
 /** True for "Why this split?" and "explain RPE", so the app can say what the message was. */
 export function isQuestion(message: string): boolean {
-  return (
-    message.includes('?') ||
-    /^\s*(?:why|what|how|when|which|who|where|is|are|do|does|did|should|can|could|would|will|explain|tell me)\b/i.test(
-      message,
-    )
-  )
+  return message.includes('?') || ASKS.test(message) || /^\s*(?:can|could|would|will)\b/i.test(message)
+}
+
+/**
+ * True when the message only asks something: "What does RIR mean?". "Can you swap…?" and "How
+ * about more chest?" ask for a change, so they are not plain questions.
+ */
+export function isPlainQuestion(message: string): boolean {
+  if (!ASKS.test(message) || SUGGESTS.test(message)) return false
+  // "Should I bench instead?" weighs an option, so "instead" alone is not a request here.
+  const rest = message.replace(LEAD, '').replace(/\binstead\b/gi, '')
+  return !REQUEST.test(rest) && !AND_DO.test(rest)
+}
+
+const DECLINES =
+  /^\s*(?:(?:no|nope|nah)(?:[\s,.!]+(?:thanks|thank you|not now|it['’]?s (?:fine|ok|okay|good)|(?:leave|keep|don['’]?t|do not)\b(?:(?!\b(?:but|and|then)\b)[^,.;])*))?|(?:leave (?:it|(?:my|the) (?:plan|routine|program(?:me)?|week))|never ?mind|not (?:now|really|yet)|maybe later|later|nothing)\b(?:(?!\b(?:but|and|then)\b)[^,.;])*)[\s.!]*$/i
+const THANKS =
+  /^\s*(?:(?:ok|okay|great|perfect)[\s,.!]+)?(?:thanks|thank you|thx|ty|ta|cheers)(?: (?:a lot|so much|coach))?(?:[\s,.!]+(?:(?:that|this|it)(?:['’]?s| is)? ?)?(?:looks? |very )?(?:great|good|perfect|helpful|helps))?[\s.!]*$/i
+const NODS = /^\s*(?:ok|okay|cool|nice|great|perfect|good|got it|sounds good|alright|👍|👌|🙏|💪)[\s.!👍👌🙏💪]*$/iu
+
+/**
+ * "No, leave it as it is", "Thanks!", or an "ok" when nothing was offered: nothing to do, and
+ * nothing to ask again.
+ */
+export function needsNoAction(message: string, recentTurns: ChatTurn[] = []): boolean {
+  if (answersClarification(recentTurns)) return false
+  if (DECLINES.test(message) || THANKS.test(message)) return true
+  const last = recentTurns[recentTurns.length - 1]
+  const offered = last?.role === 'assistant' && last.content.includes('?')
+  return NODS.test(message) && !offered
+}
+
+const ONLY = '(?:(?!\\b(?:and|but|then)\\b)[^,.;?])*[\\s.!?]*$'
+const POLITE = '^\\s*(?:(?:please|can you|could you|actually|no|ok|wait)[\\s,]+)*'
+const UNDO = new RegExp(
+  `${POLITE}(?:(?:undo|revert)\\b|(?:go|change it|put it|switch) back to (?:my|the|what|how)\\b(?=.*\\b(?:old|previous|last|original|before|was)\\b)|restore\\b)${ONLY}`,
+  'i',
+)
+const SAVE = new RegExp(`${POLITE}save(?: (?:it|this|that|them|(?:my|the) (?:new )?(?:plan|draft|changes?|edits?)))?[\\s.!?]*$`, 'i')
+
+/** Undo and Save are buttons. The coach cannot press them, and must not imitate them with edits. */
+export function wantsControl(message: string): 'undo' | 'save' | null {
+  if (UNDO.test(message)) return 'undo'
+  return SAVE.test(message) ? 'save' : null
 }
 
 const CONFIRMS =
-  /^\s*(?:yes|yeah|yep|yup|sure|ok|okay|please|please do|go ahead|go for it|do it|do that|sounds good|perfect|great)\b/i
+  /^\s*(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|please do|go ahead|go for it|do it|do that|sounds good|perfect|great)\b|👍|👌)/iu
 
 /** Marks a history entry where the coach asked a clarifying question. */
 export const ASKED_NOTE = '[App note: asked the user:'
@@ -112,4 +180,14 @@ export function askedForDays(message: string, recentTurns: ChatTurn[], days: num
     if (requested !== null) return requested === 'any' || requested === days
   }
   return false
+}
+
+const OTHER_ACTIVITY =
+  /\b(?:run|runs|running|cardio|swim\w*|cycl\w*|bik\w*|walk\w*|yoga|football|sport|rest)\b/i
+
+/** The number of training days a request for a new week names: "a 5 day bro split". */
+export function statedWeekLength(message: string): number | null {
+  if (!/\b(?:days?|sessions?)\b/i.test(message) || OTHER_ACTIVITY.test(message)) return null
+  const days = requestedDays(message)
+  return typeof days === 'number' ? days : null
 }

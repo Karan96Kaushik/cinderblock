@@ -1,4 +1,5 @@
 import type { ProgramDocument, ProgramExercise } from '../program-json'
+import { DAY_KEYS, dayName, phaseLabel, workoutsInOrder, workoutTitle } from '../program-json/week'
 
 function formatExercise(exercise: ProgramExercise): string {
   const load =
@@ -15,8 +16,7 @@ function formatExercise(exercise: ProgramExercise): string {
 }
 
 /**
- * Deterministic ProgramDocument → plaintext for AI chat context.
- * Not an LLM call — used on first edit-mode turn and for report payloads.
+ * The plan as the user reads it in the plan view: day names, and workouts in schedule order.
  */
 export function programToPlaintext(program: ProgramDocument): string {
   const lines: string[] = []
@@ -32,17 +32,7 @@ export function programToPlaintext(program: ProgramDocument): string {
   }
 
   lines.push('Weekly schedule:')
-  for (const day of [
-    'day1',
-    'day2',
-    'day3',
-    'day4',
-    'day5',
-    'day6',
-    'day7',
-  ] as const) {
-    lines.push(`  ${day}: ${program.schedule[day]}`)
-  }
+  for (const day of DAY_KEYS) lines.push(`  ${dayName(day)}: ${program.schedule[day]}`)
   lines.push('')
 
   if (program.globalNotes.length > 0) {
@@ -61,15 +51,15 @@ export function programToPlaintext(program: ProgramDocument): string {
   if (weekKeys.length > 0) {
     lines.push('Training phases:')
     for (const phase of weekKeys) {
-      lines.push(`  ${phase}:`)
+      lines.push(`  ${phaseLabel(phase)}:`)
       for (const note of program.weeks[phase] ?? []) lines.push(`    - ${note}`)
     }
     lines.push('')
   }
 
   lines.push('Workouts:')
-  for (const [key, workout] of Object.entries(program.workouts)) {
-    lines.push(`\n[${key}] ${workout.name}`)
+  for (const [key, workout] of workoutsInOrder(program)) {
+    lines.push(`\n${workoutTitle(program, key)}`)
     for (const exercise of workout.exercises) {
       lines.push(formatExercise(exercise))
     }

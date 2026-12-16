@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import type { ProgramDocument } from '@/lib/program-json'
+import { workoutsInOrder } from '@/lib/program-json/week'
 import { cn } from '@/lib/utils'
 import { ExerciseThumb } from '@/components/exercise-thumb'
 
@@ -15,7 +16,7 @@ const DAY_KEYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7'] as con
 
 /** Live view of the onboarding draft. Exercises the coach just changed glow briefly. */
 export function PlanDraftPreview({ plan, changedKeys, weekChanged, busy }: PlanDraftPreviewProps) {
-  const workouts = Object.entries(plan.workouts)
+  const workouts = workoutsInOrder(plan)
   const trainingDays = DAY_KEYS.filter((key) => !/^rest$/i.test(plan.schedule[key]?.trim() ?? '')).length
 
   return (

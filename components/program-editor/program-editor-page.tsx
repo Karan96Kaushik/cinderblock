@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ChevronLeft, Save, Loader2, AlertCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { workoutsInOrder } from '@/lib/program-json/week'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
 import { useAuth } from '@/hooks/use-auth'
@@ -201,7 +202,7 @@ export function ProgramEditorPage({ onBack }: ProgramEditorPageProps) {
 
         {/* Workouts */}
         <div className="px-4 space-y-4">
-          {Object.entries(editedProgram.workouts).map(([workoutKey, workout]) => (
+          {workoutsInOrder(editedProgram).map(([workoutKey, workout]) => (
             <WorkoutEditor
               key={workoutKey}
               workoutKey={workoutKey}

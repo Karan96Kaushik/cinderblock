@@ -1,5 +1,6 @@
 import foundationData from '@/foundation-7-june.json'
 import { getActiveProgram } from '@/lib/active-plan'
+import { workoutsInOrder } from '@/lib/program-json/week'
 import type { ProgramDocument, ProgramExercise as JsonProgramExercise } from '@/lib/program-json'
 
 export type ProgramExercise = JsonProgramExercise
@@ -38,7 +39,7 @@ export const REST_DAY_KEY = 'rest' as const
 export const REST_DAY_LABEL = 'Rest day'
 
 export function getProgramWorkoutKeys(): ProgramWorkoutKey[] {
-  return Object.keys(program.workouts) as ProgramWorkoutKey[]
+  return workoutsInOrder(program).map(([key]) => key) as ProgramWorkoutKey[]
 }
 
 export function isProgramWorkoutKey(key: string): key is ProgramWorkoutKey {

@@ -18,6 +18,7 @@ import {
   type EquipmentFilter,
   type ExerciseEdit,
 } from '@/lib/onboarding'
+import { workoutsInOrder } from '@/lib/program-json/week'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
 import { ExerciseThumb } from '@/components/exercise-thumb'
@@ -51,7 +52,7 @@ export function ExerciseEditStep({ plan, edits, onEdits, onBack, onContinue }: E
   if (target) lastTarget.current = target
   const shown = target ?? lastTarget.current
 
-  const workouts = Object.entries(plan.workouts)
+  const workouts = workoutsInOrder(plan)
   const removed = edits.filter((e): e is Extract<ExerciseEdit, { kind: 'remove' }> => e.kind === 'remove')
   const replaced = edits.filter((e): e is Extract<ExerciseEdit, { kind: 'replace' }> => e.kind === 'replace')
 

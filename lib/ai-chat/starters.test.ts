@@ -73,7 +73,10 @@ describe('coach starters', () => {
 describe('coach chips', () => {
   it('infers actions from plain labels', () => {
     expect(inferChipAction('Save plan')).toBe('save')
-    expect(inferChipAction('Undo that')).toBe('revert')
+    // Undo lives on each edit, so suggestions to undo are dropped.
+    expect(normalizeChips([{ label: 'Undo that', action: 'revert' }, 'Save plan'])).toEqual([
+      { label: 'Save plan', action: 'save' },
+    ])
     expect(inferChipAction('View plan')).toBe('view_plan')
     expect(inferChipAction('Swap bench press')).toBe('send')
     expect(inferChipAction('Saving tips for travel')).toBe('send')

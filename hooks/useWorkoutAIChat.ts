@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_SCHEMA_VERSION,
-  applyPlanChangeOps,
   calmReply,
   describeAppliedEdits,
   evaluateCoachReply,
@@ -12,6 +11,7 @@ import {
   planChangeCardsFromOps,
   presentCoachReply,
   programToCoachContext,
+  replayEdits,
   trimRecentTurns,
   type AiChatMode,
   type ChatTurn,
@@ -61,18 +61,13 @@ export type AiChatUiMessage = {
   hadDraft?: boolean
   detail?: string
   changeCards?: PlanChangeCard[]
+  /** Version these edits were saved in. Later undos go through the version history. */
+  savedVersion?: string
   chips?: CoachChip[]
   clarification?: { question: string; options: string[] }
 }
 
 type ChatRoleUi = 'user' | 'assistant' | 'system'
-
-type TurnCheckpoint = {
-  session: AiChatSessionState
-  messages: AiChatUiMessage[]
-  programBeforeTurn: ProgramDocument
-  turnOps: PlanChangeCard[]
-}
 
 function storageKey(sessionId: string) {
   return `${STORAGE_PREFIX}${sessionId}`
@@ -245,7 +240,6 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     validatorErrors?: ProgramIssue[]
     message: string
   } | null>(null)
-  const [checkpoint, setCheckpoint] = useState<TurnCheckpoint | null>(null)
 
   const abortRef = useRef<AbortController | null>(null)
   const messagesRef = useRef(messages)
@@ -268,7 +262,6 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   useEffect(() => {
     if (!draftIsStale || !currentProgram) return
     baselineProgramRef.current = structuredClone(currentProgram)
-    setCheckpoint(null)
     setSession((prev) =>
       prev.hasProgramChanges ? prev : { ...prev, programDraft: structuredClone(currentProgram) },
     )
@@ -301,13 +294,6 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       setReportSentId(null)
 
       const programBeforeTurn = structuredClone(session.programDraft)
-      const undoSnapshot: TurnCheckpoint = {
-        session: structuredClone(session),
-        messages: messagesRef.current.map((message) => ({ ...message })),
-        programBeforeTurn,
-        turnOps: [],
-      }
-
       const userTurn: ChatTurn = { role: 'user', content: newMessage }
       const nextHistory = [...session.chatHistoryFull, userTurn]
       const withUser = [...session.recentTurns, userTurn]
@@ -345,11 +331,9 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
           reply,
         })
         const applied = outcome.status === 'applied'
-        const rejected = outcome.status === 'rejected'
         const changeCards = applied
           ? planChangeCardsFromOps(outcome.ops, `turn-${Date.now()}`, outcome.program)
           : undefined
-        undoSnapshot.turnOps = changeCards ?? []
 
         const unused = reply.changes.length > 0 && !applied
 
@@ -396,19 +380,14 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
               hadDraft: session.hasProgramChanges,
               detail: shown.detail,
               changeCards,
-              // Save and Undo would act on an earlier turn's edits here.
-              chips: applied
-                ? chips
-                : chips.filter((chip) => chip.action !== 'save' && chip.action !== 'revert'),
+              // Save would act on an earlier turn's edits here.
+              chips: applied ? chips : chips.filter((chip) => chip.action !== 'save'),
               clarification: shown.clarification,
             }
           }
           return copy
         })
 
-        if (!rejected) {
-          setCheckpoint(undoSnapshot)
-        }
         return true
       } catch (err) {
         if (err instanceof AuthRequiredError) {
@@ -488,7 +467,13 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
 
       updateSession({ hasProgramChanges: false, programDraft: versionedProgram })
       baselineProgramRef.current = structuredClone(versionedProgram)
-      setCheckpoint(null)
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.changeCards && !item.savedVersion
+            ? { ...item, savedVersion: versionedProgram.version }
+            : item,
+        ),
+      )
 
       return { ok: true, plan: versionedProgram, programId }
     } catch (err) {
@@ -504,22 +489,24 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     }
   }, [canSave, session, updateSession, userId])
 
-  /** Re-applies the latest turn with one card switched on or off. */
-  const setCardAccepted = useCallback(
-    (messageId: string, cardId: string, accepted: boolean) => {
-      // The checkpoint only covers the latest turn, so older cards cannot be toggled.
-      if (!checkpoint?.turnOps.some((card) => card.id === cardId)) return
-
+  /** Switches edits in one reply on or off, and rebuilds the draft from the saved plan. */
+  const setCardsAccepted = useCallback(
+    (messageId: string, cardIds: string[], accepted: boolean) => {
+      if (isLoading || isSaving) return
       const message = messagesRef.current.find((item) => item.id === messageId)
-      const cards = message?.changeCards?.map((card) => (card.id === cardId ? { ...card, accepted } : card))
-      if (!message || !cards) return
+      if (!message?.changeCards || message.savedVersion) return
 
-      const next = applyPlanChangeOps(
-        checkpoint.programBeforeTurn,
-        cards.filter((card) => card.accepted).map((card) => card.op),
+      const cards = message.changeCards.map((card) =>
+        cardIds.includes(card.id) ? { ...card, accepted } : card,
+      )
+      const next = replayEdits(
+        baselineProgramRef.current,
+        messagesRef.current
+          .filter((item) => !item.savedVersion)
+          .flatMap((item) => (item.id === messageId ? cards : (item.changeCards ?? []))),
       )
       if (!next.ok) {
-        setError('That change depends on another one in this reply, so it could not be switched on its own.')
+        setError(next.message)
         return
       }
 
@@ -550,21 +537,10 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         recentTurns: rewrite(prev.recentTurns),
         chatHistoryFull: rewrite(prev.chatHistoryFull),
         programDraft: next.program,
-        hasProgramChanges:
-          JSON.stringify(next.program) !== JSON.stringify(baselineProgramRef.current),
+        hasProgramChanges: next.changed,
       }))
     },
-    [checkpoint],
-  )
-
-  const undoChangeCard = useCallback(
-    (messageId: string, cardId: string) => setCardAccepted(messageId, cardId, false),
-    [setCardAccepted],
-  )
-
-  const acceptChangeCard = useCallback(
-    (messageId: string, cardId: string) => setCardAccepted(messageId, cardId, true),
-    [setCardAccepted],
+    [isLoading, isSaving],
   )
 
   const reportIssue = useCallback(async () => {
@@ -597,18 +573,6 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     abortRef.current?.abort()
   }, [])
 
-  const canRevert = Boolean(checkpoint) && !isLoading && !isSaving
-
-  const revertLastChanges = useCallback(() => {
-    if (!checkpoint || isLoading || isSaving) return
-    setSession(checkpoint.session)
-    setMessages(checkpoint.messages)
-    setCheckpoint(null)
-    setError(null)
-    setHardFailure(null)
-    setReportSentId(null)
-  }, [checkpoint, isLoading, isSaving])
-
   return {
     session,
     messages,
@@ -621,14 +585,11 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     hardFailure,
     reportSentId,
     canSave,
-    canRevert,
     sendMessage,
     saveDraft,
     reportIssue,
     cancelStream,
-    revertLastChanges,
-    undoChangeCard,
-    acceptChangeCard,
+    setCardsAccepted,
     configured: isAiChatConfigured(),
   }
 }

@@ -66,7 +66,7 @@ describe('one reply says what happened', () => {
     expect(shown).toMatchObject({
       content: "I've drafted 1 swap in Push A.",
       editState: 'partial',
-      note: "I left out:\n- Swap Back Squat → Leg Press (Legs A): you didn't ask for this.",
+      note: "I left out:\n- Legs A: swap Back Squat for Leg Press. You didn't ask for this.",
     })
     expect(history).toContain('partly applied')
   })
@@ -75,7 +75,7 @@ describe('one reply says what happened', () => {
     const changes = [TURN_2[0]!, swap('pushA', 'Dips', 'Skullcrushers')]
     expect(run('Make Push a chest and triceps day', { changes }).shown).toMatchObject({
       editState: 'partial',
-      note: 'I left out:\n- Swap Dips → Skullcrushers (Push A): Exercise "Dips" not found in Push A.',
+      note: 'I left out:\n- Push A: swap Dips for Skullcrushers. Exercise "Dips" not found in Push A.',
     })
     const whole = run('Rebuild push', { intent: 'restructure', changes })
     expect(whole.outcome.status).toBe('rejected')

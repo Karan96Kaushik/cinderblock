@@ -18,7 +18,7 @@ export type ScopeOpsResult =
 
 /**
  * Words that signal the user wants the plan changed. Deliberately broad: a wrongly allowed
- * edit only lands in the unsaved draft (Revert and Save still gate it), while a wrongly
+ * edit only lands in the unsaved draft (Undo and Save still gate it), while a wrongly
  * blocked edit throws away a request the user plainly made.
  */
 const EDIT_INTENT =
@@ -84,8 +84,10 @@ export function checkOpsScope(args: {
 
   const now = wordsIn(args.userMessage)
   const before = wordsIn((args.recentUserMessages ?? []).join(' '))
-  const wantedMuscles = muscleGroups(args.userMessage)
-  const earlierMuscles = muscleGroups((args.recentUserMessages ?? []).join(' '))
+  const wantedMuscles = muscleGroups(withoutExerciseNames(args.userMessage))
+  const earlierMuscles = muscleGroups(
+    withoutExerciseNames((args.recentUserMessages ?? []).join(' ')),
+  )
 
   let anyMentioned = false
   const checked = args.changes.map((op) => {
@@ -114,7 +116,11 @@ export function checkOpsScope(args: {
       ? checked.filter((item) => item.tied && item.op.op !== 'schedule').map((item) => item.workout)
       : [],
   )
+  // Moving a workout to Wednesday also means freeing the day it was on. Changes to the number
+  // of training days are checked separately.
+  const moves = checked.some((item) => item.op.op === 'schedule' && item.tied)
   const extraOps = checked
+    .filter((item) => !(moves && item.op.op === 'schedule'))
     .filter((item) => !item.tied && !reshaped.has(item.workout))
     .map((item) => item.op)
   const extras = extraOps.map((op) => formatOpLine(op))
@@ -142,6 +148,65 @@ export function checkOpsScope(args: {
   }
 
   return { ok: true }
+}
+
+/** "Chest press" names an exercise. It does not put every chest exercise up for change. */
+function withoutExerciseNames(text: string): string {
+  return text.replace(
+    /\b(?:chest|shoulder|leg|calf|calves|biceps?|triceps?|lat|back|hamstring|glute|quad|ab)s? (?:press(?:es)?|fl(?:y|ys|yes|ies)|raises?|extensions?|curls?|pull ?downs?|push ?downs?|rows?|kickbacks?|bridges?|squats?|dips?)\b/gi,
+    ' ',
+  )
+}
+
+const UNTIL = "((?:(?!\\b(?:but|and (?:make|swap|add|then)|then|too much|much)\\b)[^,.;?!])+)"
+const OFF_LIMITS = [
+  `\\b(?:don['’]?t|do not|without|never) (?:touch|chang|alter|edit|mess with|messing with|modify|adjust|swap|remov)(?:e|ing|ying)?\\b${UNTIL}`,
+  `\\b(?:leave|keep) ((?:(?!\\b(?:but|and|then)\\b)[^,.;?!])+?) (?:alone|as is|as (?:it|they) (?:is|are)|the same|unchanged)\\b`,
+  `\\b(?:but not|just not|except(?: for)?|apart from|other than|everything but)\\b${UNTIL}`,
+].map((pattern) => new RegExp(pattern, 'gi'))
+const WHOLE_PLAN =
+  /^\s*(?:anything|everything|(?:my|the) (?:whole |entire )?(?:plan|routine|program(?:me)?|week))\b(?! else| other)/i
+
+/** True for "Don't change anything, just tell me…". */
+export function keepsWholePlan(message: string): boolean {
+  return OFF_LIMITS.some((pattern) =>
+    [...message.matchAll(pattern)].some(
+      (match) =>
+        WHOLE_PLAN.test(match[1]!) &&
+        // "Don't change anything but the bench" still asks for something.
+        !/^\s*(?:but|too much|much)\b/i.test(message.slice(match.index + match[0].length)),
+    ),
+  )
+}
+
+/** Edits to things the user said to leave alone: "harder, but don't touch legs". */
+export function offLimitsOps(
+  message: string,
+  changes: PlanChangeOp[],
+  program: ProgramDocument,
+  /** A rebuilt week has to add everything again, including what stays the same. */
+  rebuilding: boolean,
+): PlanChangeOp[] {
+  const phrases = OFF_LIMITS.flatMap((pattern) =>
+    [...message.matchAll(pattern)].map((match) => match[1]!),
+  ).filter((phrase) => !WHOLE_PLAN.test(phrase))
+  if (phrases.length === 0) return []
+
+  return changes.filter((op) => {
+    if (op.op === 'schedule' || (rebuilding && op.op === 'add')) return false
+    const names = [workoutOf(op, program).name, op.exercise, op.from].filter(
+      (name): name is string => Boolean(name),
+    )
+    const muscles = musclesOf(op, program)
+    return phrases.some((phrase) => {
+      const words = wordsIn(phrase)
+      const groups = muscleGroups(withoutExerciseNames(phrase))
+      return (
+        names.some((name) => isMentioned(words, name)) ||
+        muscles.some((muscle) => groups.includes(muscle))
+      )
+    })
+  })
 }
 
 function tooMany(ops: PlanChangeOp[]): ScopeOpsResult {

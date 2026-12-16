@@ -147,6 +147,14 @@ function refreshCues(program: ProgramDocument, ops: PlanChangeOp[]): void {
 }
 
 function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | null {
+  if (op.sets !== undefined && op.sets < 1) {
+    return {
+      severity: 'error',
+      path: `workouts.${op.workout}`,
+      code: 'invalid_sets',
+      message: 'An exercise needs at least 1 set. To drop it, remove it instead.',
+    }
+  }
   switch (op.op) {
     case 'schedule': {
       const day = op.day

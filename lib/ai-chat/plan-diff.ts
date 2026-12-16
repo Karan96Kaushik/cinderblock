@@ -1,4 +1,6 @@
 import type { ProgramDocument } from '../program-json'
+import { DAY_KEYS, dayName, workoutDays, workoutTitle } from '../program-json/week'
+import { resolveWorkoutKey } from './apply-plan-ops'
 import type { PlanChangeOp } from './coach-reply'
 
 const DIFF_LINE_CAP = 80
@@ -84,44 +86,71 @@ export type PlanChangeCard = {
   op: PlanChangeOp
   label: string
   accepted: boolean
+  /** Place in the week, for listing edits in schedule order. Edits apply in array order. */
+  order: number
 }
 
-/** Pass the program to label cards with workout names ("Push A") instead of keys. */
+/** One card per edit, named after the plan as it is once the edits are in. */
 export function planChangeCardsFromOps(
   ops: PlanChangeOp[],
   prefix: string,
-  program?: ProgramDocument,
+  program: ProgramDocument,
 ): PlanChangeCard[] {
   return ops.map((op, index) => ({
     id: `${prefix}-${index}`,
     op,
-    label: formatPlanChangeOp({
-      ...op,
-      workout: program?.workouts[op.workout]?.name ?? op.workout,
-    }),
+    label: formatPlanChangeOp(op, program),
     accepted: true,
+    order: weekPosition(op, program),
   }))
 }
 
-export function formatPlanChangeOp(op: PlanChangeOp): string {
+function weekPosition(op: PlanChangeOp, program: ProgramDocument): number {
+  // A day's own change comes before the edits to its workout.
+  if (op.op === 'schedule') return op.day ? DAY_KEYS.indexOf(op.day) : DAY_KEYS.length
+  const key = resolveWorkoutKey(program, op.workout)
+  const first = key && workoutDays(program, key)[0]
+  return (first ? DAY_KEYS.indexOf(first) : DAY_KEYS.length) + 0.5
+}
+
+function newTarget(op: PlanChangeOp): string {
+  const seconds = op.seconds && (/^\d+$/.test(op.seconds) ? `${op.seconds} seconds` : op.seconds)
+  const amount = op.reps ?? op.duration ?? seconds
+  if (op.sets !== undefined) {
+    const sets = `${op.sets} set${op.sets === 1 ? '' : 's'}`
+    return amount ? `${sets} of ${amount}` : sets
+  }
+  return op.reps && /^[\d\s–-]+$/.test(op.reps) ? `${op.reps} reps` : (amount ?? '')
+}
+
+/**
+ * "Monday – Chest & Triceps: added Barbell Bench Press". Pass `asked` for edits that were
+ * not made: "…: add Barbell Bench Press".
+ */
+export function formatPlanChangeOp(op: PlanChangeOp, program: ProgramDocument, asked = false): string {
+  const verb = (done: string, todo: string) => (asked ? todo : done)
+  if (op.op === 'schedule') {
+    const target = op.scheduleWorkout ?? op.to ?? ''
+    const key = resolveWorkoutKey(program, target)
+    const workout = (key && program.workouts[key]!.name) || target || 'Rest'
+    return `${op.day ? dayName(op.day) : 'Schedule'}: ${verb('changed', 'change')} to ${workout}`
+  }
+
+  const key = resolveWorkoutKey(program, op.workout)
+  const where = key ? workoutTitle(program, key) : op.workout
+  const exercise = op.exercise ?? op.from ?? 'an exercise'
   switch (op.op) {
     case 'swap':
-      return `Swap ${op.from ?? op.exercise ?? '?'} → ${op.to ?? '?'} (${op.workout})`
+      return `${where}: ${verb('swapped', 'swap')} ${op.from ?? exercise} for ${op.to ?? 'another exercise'}`
     case 'set': {
-      const parts = [op.exercise]
-      if (op.sets !== undefined) parts.push(`${op.sets} sets`)
-      if (op.reps) parts.push(op.reps)
-      if (op.duration) parts.push(op.duration)
-      if (op.seconds) parts.push(`${op.seconds}s`)
-      return `Update ${parts.filter(Boolean).join(' · ')} (${op.workout})`
+      const target = newTarget(op)
+      return target
+        ? `${where}: ${verb('changed', 'change')} ${exercise} to ${target}`
+        : `${where}: ${verb('updated', 'update')} ${exercise}`
     }
     case 'add':
-      return `Add ${op.exercise ?? '?'} (${op.workout})`
-    case 'remove':
-      return `Remove ${op.exercise ?? '?'} (${op.workout})`
-    case 'schedule':
-      return `${op.day ?? 'day?'} → ${op.scheduleWorkout ?? op.to ?? '?'}`
+      return `${where}: ${verb('added', 'add')} ${exercise}`
     default:
-      return `${op.op} (${op.workout})`
+      return `${where}: ${verb('removed', 'remove')} ${exercise}`
   }
 }

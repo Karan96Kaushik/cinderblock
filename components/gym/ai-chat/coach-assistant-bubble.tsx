@@ -12,8 +12,9 @@ type CoachAssistantBubbleProps = {
   /** Hides action chips whose action cannot run right now (e.g. Save with no changes). */
   isChipAvailable?: (chip: CoachChip) => boolean
   onClarificationSelect?: (option: string) => void
-  onAcceptChange?: (cardId: string) => void
-  onUndoChange?: (cardId: string) => void
+  /** Edits cannot be switched while the coach is replying or the plan is saving. */
+  editsLocked?: boolean
+  onToggleEdits?: (cardIds: string[], accepted: boolean) => void
 }
 
 export function CoachAssistantBubble({
@@ -22,8 +23,8 @@ export function CoachAssistantBubble({
   onChipSelect,
   isChipAvailable,
   onClarificationSelect,
-  onAcceptChange,
-  onUndoChange,
+  editsLocked,
+  onToggleEdits,
 }: CoachAssistantBubbleProps) {
   const [detailOpen, setDetailOpen] = useState(false)
   const chips = (message.chips ?? []).filter((chip) => isChipAvailable?.(chip) ?? true)
@@ -77,9 +78,10 @@ export function CoachAssistantBubble({
         <CoachChangeCards
           cards={message.changeCards}
           unsaved={hasUnsavedChanges}
+          savedVersion={message.savedVersion}
+          locked={editsLocked}
           partial={message.editState === 'partial'}
-          onAccept={(cardId) => onAcceptChange?.(cardId)}
-          onUndo={(cardId) => onUndoChange?.(cardId)}
+          onToggle={onToggleEdits}
         />
       ) : null}
 

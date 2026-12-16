@@ -1,4 +1,5 @@
 import type { ProgramDocument } from '../program-json'
+import { DAY_KEYS, dayName, workoutDays, workoutsInOrder } from '../program-json/week'
 import { resolveWorkoutKey } from './apply-plan-ops'
 import type { PlanChangeOp } from './coach-reply'
 
@@ -7,29 +8,25 @@ import type { PlanChangeOp } from './coach-reply'
  * Relative imports only: this file is bundled into the ai-chat Lambda.
  */
 
-const DAYS = ['day1', 'day2', 'day3', 'day4', 'day5', 'day6', 'day7'] as const
-
 function trainingDays(program: ProgramDocument): string[] {
-  return DAYS.flatMap((day, index) => {
+  return DAY_KEYS.flatMap((day) => {
     const name = program.schedule[day].trim()
-    return !name || /^rest\b/i.test(name) ? [] : [`Day ${index + 1} ${name}`]
+    return !name || /^rest\b/i.test(name) ? [] : [`${name} on ${dayName(day)}`]
   })
 }
 
 /** Workouts that appear in the week, including inside labels such as "Upper A + Run". */
 export function scheduledWorkouts(program: ProgramDocument): Array<ProgramDocument['workouts'][string]> {
-  const days = DAYS.map((day) => program.schedule[day].toLowerCase())
-  return Object.values(program.workouts).filter(({ name }) => {
-    const label = name.trim().toLowerCase()
-    return label !== '' && days.some((day) => day.includes(label))
-  })
+  return workoutsInOrder(program)
+    .filter(([key]) => workoutDays(program, key).length > 0)
+    .map(([, workout]) => workout)
 }
 
 export function countTrainingDays(program: ProgramDocument): number {
   return trainingDays(program).length
 }
 
-/** "6 training days: Day 1 Push A, Day 2 Pull A…" */
+/** "6 training days: Push A on Monday, Pull A on Tuesday…" */
 export function describeWeek(program: ProgramDocument): string {
   const days = trainingDays(program)
   if (days.length === 0) return 'no training days'
@@ -43,7 +40,7 @@ function joinList(items: string[]): string {
 
 const OP_NOUNS: Array<[PlanChangeOp['op'], string, string]> = [
   ['swap', 'swap', 'swaps'],
-  ['set', 'sets or reps change', 'sets or reps changes'],
+  ['set', 'change to sets or reps', 'changes to sets or reps'],
   ['add', 'added exercise', 'added exercises'],
   ['remove', 'removed exercise', 'removed exercises'],
   ['schedule', 'schedule change', 'schedule changes'],
@@ -57,13 +54,14 @@ export function describeAppliedEdits(program: ProgramDocument, ops: PlanChangeOp
     const count = ops.filter((item) => item.op === op).length
     return count === 0 ? [] : [`${count} ${count === 1 ? one : many}`]
   })
+  const week = workoutsInOrder(program).map(([, workout]) => workout.name)
   const workouts = [
     ...new Set(
       ops
         .filter((op) => op.op !== 'schedule')
         .map((op) => program.workouts[resolveWorkoutKey(program, op.workout) ?? '']?.name ?? op.workout),
     ),
-  ]
+  ].sort((a, b) => week.indexOf(a) - week.indexOf(b))
   const where =
     workouts.length === 0
       ? ''
@@ -97,7 +95,7 @@ const SPLITS: Array<{ name: RegExp; days: RegExp[] }> = [
 /** True when the text names a well-known split that the scheduled workouts do not follow. */
 export function namesWrongSplit(text: string, program: ProgramDocument): boolean {
   const workoutNames = Object.values(program.workouts).map((workout) => workout.name.toLowerCase())
-  const days = DAYS.map((day) => program.schedule[day]).filter((value) =>
+  const days = DAY_KEYS.map((day) => program.schedule[day]).filter((value) =>
     workoutNames.some((name) => name && value.toLowerCase().includes(name)),
   )
   return SPLITS.some(
@@ -108,6 +106,14 @@ export function namesWrongSplit(text: string, program: ProgramDocument): boolean
         days.every((day) => expected.some((pattern) => pattern.test(day)))
       ),
   )
+}
+
+/** The split a request names when the finished week is something else. */
+export function missedSplit(message: string, program: ProgramDocument): string | null {
+  // "From PPL to full body" names two, so it is unclear which one is wanted.
+  const named = SPLITS.flatMap(({ name }) => message.match(name)?.[0] ?? [])
+  if (named.length !== 1 || /\b(?:from|instead of|off|not|no more|stop)\b/i.test(message)) return null
+  return namesWrongSplit(message, program) ? named[0]! : null
 }
 
 const CLAIMS_EDIT =
