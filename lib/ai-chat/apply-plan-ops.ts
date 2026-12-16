@@ -27,6 +27,13 @@ function looseExerciseName(value: string): string {
     .join('')
 }
 
+/** The coach sometimes names a new workout with a key: "fullBodyA" becomes "Full Body A". */
+function newWorkoutName(raw: string): string {
+  if (!/^[a-z]+(?:[A-Z0-9][a-z0-9]*)*$/.test(raw)) return raw
+  const spaced = raw.replace(/([a-z])(?=[A-Z0-9])/g, '$1 ')
+  return spaced[0]!.toUpperCase() + spaced.slice(1)
+}
+
 function onlyMatch<T>(matches: T[]): T | undefined {
   return matches.length === 1 ? matches[0] : undefined
 }
@@ -59,7 +66,7 @@ function findExerciseIndex(workout: ProgramDocument['workouts'][string], name: s
 }
 
 /** Days without a workout in the plan, which the schedule may still name freely. */
-const OTHER_DAY = /\b(rest|recovery|cardio|run|running|walk|walking|mobility|yoga|stretch|stretching|swim|swimming|cycle|cycling|bike|rowing|sport|hike|off)\b/i
+export const OTHER_DAY = /\b(rest|recovery|cardio|run|running|walk|walking|mobility|yoga|stretch|stretching|swim|swimming|cycle|cycling|bike|rowing|sport|hike|off)\b/i
 
 /** Accepts "Upper A + Run" as well as plain workout names. */
 function isKnownDay(program: ProgramDocument, value: string): boolean {
@@ -202,7 +209,7 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
       }
       // Adding is how a new workout gets created, so an unknown name is fine here.
       const key = resolveWorkoutKey(program, op.workout) ?? op.workout
-      program.workouts[key] ??= { name: op.workout, exercises: [] }
+      program.workouts[key] ??= { name: newWorkoutName(op.workout), exercises: [] }
       const workout = program.workouts[key]!
       if (findExerciseIndex(workout, op.exercise) !== -1) {
         return {

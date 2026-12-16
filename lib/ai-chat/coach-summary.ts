@@ -1,6 +1,6 @@
 import type { ProgramDocument } from '../program-json'
 import { DAY_KEYS, dayName, workoutDays, workoutsInOrder } from '../program-json/week'
-import { resolveWorkoutKey } from './apply-plan-ops'
+import { OTHER_DAY, resolveWorkoutKey } from './apply-plan-ops'
 import type { PlanChangeOp } from './coach-reply'
 
 /**
@@ -8,11 +8,18 @@ import type { PlanChangeOp } from './coach-reply'
  * Relative imports only: this file is bundled into the ai-chat Lambda.
  */
 
-function trainingDays(program: ProgramDocument): string[] {
-  return DAY_KEYS.flatMap((day) => {
+/** The week split into lifting days and days with only a run or another activity. */
+function activeDays(program: ProgramDocument): { training: string[]; other: string[] } {
+  const lifting = new Set(Object.keys(program.workouts).flatMap((key) => workoutDays(program, key)))
+  const training: string[] = []
+  const other: string[] = []
+  for (const day of DAY_KEYS) {
     const name = program.schedule[day].trim()
-    return !name || /^rest\b/i.test(name) ? [] : [`${name} on ${dayName(day)}`]
-  })
+    if (!name || /^rest\b/i.test(name)) continue
+    const list = !lifting.has(day) && OTHER_DAY.test(name) ? other : training
+    list.push(`${name} on ${dayName(day)}`)
+  }
+  return { training, other }
 }
 
 /** Workouts that appear in the week, including inside labels such as "Upper A + Run". */
@@ -23,14 +30,17 @@ export function scheduledWorkouts(program: ProgramDocument): Array<ProgramDocume
 }
 
 export function countTrainingDays(program: ProgramDocument): number {
-  return trainingDays(program).length
+  return activeDays(program).training.length
 }
 
-/** "6 training days: Push A on Monday, Pull A on Tuesday…" */
+/** "4 training days: Push A on Monday, Pull A on Tuesday…, plus Run on Wednesday" */
 export function describeWeek(program: ProgramDocument): string {
-  const days = trainingDays(program)
-  if (days.length === 0) return 'no training days'
-  return `${days.length} training day${days.length === 1 ? '' : 's'}: ${days.join(', ')}`
+  const { training, other } = activeDays(program)
+  const days =
+    training.length === 0
+      ? 'no training days'
+      : `${training.length} training day${training.length === 1 ? '' : 's'}: ${training.join(', ')}`
+  return other.length === 0 ? days : `${days}, plus ${joinList(other)}`
 }
 
 function joinList(items: string[]): string {

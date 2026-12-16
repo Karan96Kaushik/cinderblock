@@ -254,6 +254,10 @@ export function normalizeCoachReplyDraft(raw: Record<string, unknown>): unknown 
           if (key === 'muscles' && Array.isArray(value) && value.length === 0) continue
           cleaned[key] = value
         }
+        // A schedule op acts on a day, so the model often leaves its workout blank.
+        if (cleaned.op === 'schedule' && !String(cleaned.workout ?? '').trim()) {
+          cleaned.workout = cleaned.scheduleWorkout ?? cleaned.to ?? 'schedule'
+        }
         return cleaned
       })
     : []

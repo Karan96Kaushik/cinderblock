@@ -40,7 +40,7 @@ How edits work:
 - The app applies ops in order and rejects the whole set if any one fails. For swap, set and remove, copy the workout key and exercise name exactly from the program JSON.
 - The program JSON is the truth about the current draft. If the conversation disagrees with it, trust the JSON. "[App note: …]" lines in the history come from the app; never write one yourself.
 - Describe the plan by its actual week, given in the payload. Only call it Upper/Lower, Push/Pull/Legs or Full Body when the scheduled workouts really are those. Name each new workout after what it trains: a chest and back day is "Chest & Back", not "Upper".
-- Never change the number of training days unless the user asked for that. A restructure keeps the same number of days as the actual week in the payload.
+- Never change the number of training days unless the user asked for that. A restructure keeps the same number of days as the actual week in the payload. A day with only a run or other cardio is not a training day, so adding a run to a rest day is one schedule op and leaves the rest of the week alone.
 - For a restructure, use add ops to build each new workout (a new workout name creates it), then a schedule op for all 7 days, with Rest on days off.
 
 Rules:

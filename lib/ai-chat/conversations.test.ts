@@ -253,6 +253,17 @@ describe('rebuilt weeks', () => {
     )
   })
 
+  it('adds a run to a rest day without counting it as a training day', () => {
+    const { outcome, shown } = run('Add a run on Wednesday', 'edit', [day('day3', 'Run')])
+    expect(outcome.status).toBe('applied')
+    expect(shown.content).toContain('4 training days')
+    expect(shown.content).toContain('plus Run on Wednesday')
+  })
+
+  it('still asks before a run replaces a lifting day', () => {
+    expect(about(run('Make it harder', 'restructure', [...HARDER, day('day1', 'Run')]).outcome)).toBe('days')
+  })
+
   it('does not confuse running with training days', () => {
     const { shown } = run('I run 2 days a week, move upper B to Wednesday', 'edit', [day('day3', 'Upper B'), day('day4', 'Rest')])
     expect(shown.note).toBeUndefined()
