@@ -14,7 +14,7 @@ export default defineConfig({
     host: true,
   },
   test: {
-    include: ['lib/**/*.test.ts'],
+    include: ['{lib,hooks,components}/**/*.test.{ts,tsx}'],
     environment: 'node',
   },
 })

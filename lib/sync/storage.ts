@@ -8,7 +8,7 @@ import {
 } from './api-client'
 import { withGymTimestamps, withMetricsTimestamps } from './merge'
 import { readScopedItem, writeScopedItem } from '@/lib/local-user-scope'
-import { STORAGE_KEYS } from './types'
+import { STORAGE_KEYS, type Timestamped } from './types'
 import { notifyTrainingLogChanged } from './events'
 import { isSupabaseConfigured } from '@/utils/supabase'
 
@@ -34,14 +34,20 @@ export function readBodyMetrics(): MetricsStore {
 }
 
 export function writeGymLog(store: GymStore, opts?: { silent?: boolean }) {
-  const stamped = withGymTimestamps(store as Record<string, Record<string, unknown>>)
+  const stamped = withGymTimestamps(
+    store as Record<string, Record<string, unknown>>,
+    readGymLog() as Record<string, Timestamped>,
+  )
   writeScopedItem(STORAGE_KEYS.gymLog, JSON.stringify(stamped))
   if (!opts?.silent) notifyTrainingLogChanged()
 }
 
 export function writeBodyMetrics(store: MetricsStore, opts?: { silent?: boolean }) {
   const sorted = [...store].sort((a, b) => b.date.localeCompare(a.date))
-  const stamped = withMetricsTimestamps(sorted as Record<string, unknown>[])
+  const stamped = withMetricsTimestamps(
+    sorted as Record<string, unknown>[],
+    readBodyMetrics() as Timestamped[],
+  )
   writeScopedItem(STORAGE_KEYS.bodyMetrics, JSON.stringify(stamped))
   if (!opts?.silent) notifyTrainingLogChanged()
 }

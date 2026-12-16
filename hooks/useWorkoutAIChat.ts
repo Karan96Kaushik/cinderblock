@@ -354,7 +354,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       const previous = isCreate ? null : getActiveProgram()
       const versionedProgram = assignNextProgramVersion(clientValidation.data, previous)
 
-      writeActiveProgram(programId, versionedProgram)
+      // Cloud first: if it fails, the plan in use stays as it was and Save can be retried.
       await pushCloudActiveProgramPlan(
         userId,
         {
@@ -364,6 +364,8 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         },
         { source: 'ai-chat', note: `Saved from AI ${session.mode}` },
       )
+
+      writeActiveProgram(programId, versionedProgram)
 
       baselineProgramRef.current = structuredClone(versionedProgram)
       updateSession({

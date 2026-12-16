@@ -15,11 +15,9 @@
     "amplify:secret:vertex": "npx ampx sandbox secret set GOOGLE_VERTEX_ACCESS_TOKEN",
     "amplify:secret:vertex-sa": "npx ampx sandbox secret set GOOGLE_VERTEX_SERVICE_ACCOUNT",
     "amplify:secret:vertex-project": "npx ampx sandbox secret set GOOGLE_VERTEX_PROJECT_ID",
-
     "test": "vitest run",
     "test:bca": "tsx scripts/test-bca-validation.ts",
     "test:vertex": "tsx scripts/test-cerebras-program.ts"
-
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -82,6 +80,8 @@
     "@aws-amplify/backend": "^1.8.0",
     "@aws-amplify/backend-cli": "^1.8.3",
     "@tailwindcss/postcss": "^4.2.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/aws-lambda": "^8.10.162",
     "@types/node": "^22",
     "@types/react": "^19",
@@ -89,6 +89,7 @@
     "@vitejs/plugin-react": "^4.5.2",
     "aws-cdk-lib": "^2.262.0",
     "constructs": "^10.7.1",
+    "jsdom": "^29.1.1",
     "postcss": "^8.5",
     "tailwindcss": "^4.2.0",
     "tsx": "^4.19.2",
