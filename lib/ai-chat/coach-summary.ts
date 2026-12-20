@@ -2,6 +2,7 @@ import type { ProgramDocument } from '../program-json'
 import { DAY_KEYS, dayName, workoutDays, workoutsInOrder } from '../program-json/week'
 import { OTHER_DAY, resolveWorkoutKey } from './apply-plan-ops'
 import type { PlanChangeOp } from './coach-reply'
+import { namesWrongSplit, SPLITS } from './split-names'
 
 /**
  * Plain facts about the plan, worked out by the app rather than written by the model.
@@ -57,7 +58,12 @@ const OP_NOUNS: Array<[PlanChangeOp['op'], string, string]> = [
 ]
 
 /** The coach's message for an edit, built only from edits that were applied. */
-export function describeAppliedEdits(program: ProgramDocument, ops: PlanChangeOp[]): string {
+export function describeAppliedEdits(
+  program: ProgramDocument,
+  ops: PlanChangeOp[],
+  /** The plan before these edits, to report workouts a restructure removed and a new name. */
+  before?: ProgramDocument,
+): string {
   if (ops.length === 0) return 'All of these edits are undone, so this reply changes nothing.'
 
   const counts = OP_NOUNS.flatMap(([op, one, many]) => {
@@ -87,36 +93,27 @@ export function describeAppliedEdits(program: ProgramDocument, ops: PlanChangeOp
   ]
 
   const message = `I've drafted ${parts.join(', plus ')}.`
-  return scheduled ? `${message} Your week would be ${describeWeek(program)}.` : message
+  const withWeek = scheduled ? `${message} Your week would be ${describeWeek(program)}.` : message
+  return [withWeek, ...tidiedUp(program, before)].join(' ')
 }
 
-const SPLITS: Array<{ name: RegExp; days: RegExp[] }> = [
-  {
-    name: /\bupper(\s+body)?[\s/&,+-]*(and\s+)?lower(\s+body)?\b/i,
-    days: [/\bupper/i, /\blower/i],
-  },
-  {
-    name: /\bpush[\s/&,+-]*(and\s+)?pull[\s/&,+-]*(and\s+)?legs?\b|\bPPL\b/i,
-    days: [/\bpush/i, /\bpull/i, /\bleg/i],
-  },
-  { name: /\bfull[\s-]?body\s+(split|plan|program(me)?|routine)\b/i, days: [/\bfull[\s-]?body/i] },
-]
-
-/** True when the text names a well-known split that the scheduled workouts do not follow. */
-export function namesWrongSplit(text: string, program: ProgramDocument): boolean {
-  const workoutNames = Object.values(program.workouts).map((workout) => workout.name.toLowerCase())
-  const days = DAY_KEYS.map((day) => program.schedule[day]).filter((value) =>
-    workoutNames.some((name) => name && value.toLowerCase().includes(name)),
-  )
-  return SPLITS.some(
-    ({ name, days: expected }) =>
-      name.test(text) &&
-      !(
-        expected.every((pattern) => days.some((day) => pattern.test(day))) &&
-        days.every((day) => expected.some((pattern) => pattern.test(day)))
-      ),
-  )
+/** What the app tidied after a restructure (see tidyRestructure in apply-plan-ops). */
+function tidiedUp(program: ProgramDocument, before?: ProgramDocument): string[] {
+  if (!before) return []
+  const removed = Object.entries(before.workouts)
+    .filter(([key]) => !(key in program.workouts))
+    .map(([, workout]) => workout.name)
+  const notes: string[] = []
+  if (removed.length > 0) {
+    notes.push(
+      `${joinList(removed)} ${removed.length === 1 ? 'is' : 'are'} no longer in your week, so I've taken ${removed.length === 1 ? 'it' : 'them'} out of the plan.`,
+    )
+  }
+  if (before.name !== program.name) notes.push(`The plan is now called "${program.name}".`)
+  return notes
 }
+
+export { namesWrongSplit }
 
 /** The split a request names when the finished week is something else. */
 export function missedSplit(message: string, program: ProgramDocument): string | null {

@@ -442,6 +442,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       const content = describeAppliedEdits(
         next.program,
         cards.filter((card) => card.accepted).map((card) => card.op),
+        baselineProgramRef.current,
       )
       const rewrite = (turns: ChatTurn[]): ChatTurn[] => {
         const index = turns

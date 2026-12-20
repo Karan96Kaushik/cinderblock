@@ -260,7 +260,7 @@ export function presentCoachReply(
       const alternative = advice ? reply.concern?.alternative?.trim() : undefined
       const fitsChip = alternative !== undefined && alternative.length <= MAX_CHIP_LABEL
       return {
-        content: describeAppliedEdits(outcome.program, outcome.ops),
+        content: describeAppliedEdits(outcome.program, outcome.ops, programBefore),
         editState: outcome.skipped.length > 0 || outcome.unmet.length > 0 ? 'partial' : 'applied',
         advice: advice && alternative && !fitsChip ? `${advice} Another option: ${alternative}` : advice,
         detail: explanationOnly(reply.detail, outcome.program),

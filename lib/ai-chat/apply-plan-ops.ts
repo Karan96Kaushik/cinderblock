@@ -1,7 +1,9 @@
 import type { ProgramDocument, ProgramExercise, ProgramIssue } from '../program-json'
 import { validateProgramDocument } from '../program-json'
 import { refreshProgression, withFreshCues, withTimedCues } from '../coach-skills/plan-guidance'
+import { DAY_KEYS, workoutDays, workoutsInOrder } from '../program-json/week'
 import type { PlanChangeOp } from './coach-reply'
+import { namesWrongSplit } from './split-names'
 
 export type ApplyOpsResult =
   /** `applied` leaves out edits that changed nothing and uses the plan's own names. */
@@ -284,6 +286,54 @@ function applyOne(program: ProgramDocument, op: PlanChangeOp): ProgramIssue | nu
   }
 }
 
+/** Days with a lifting workout on them (a day with only a run does not count). */
+function liftingDays(program: ProgramDocument): number {
+  const days = new Set(Object.keys(program.workouts).flatMap((key) => workoutDays(program, key)))
+  return DAY_KEYS.filter((day) => days.has(day)).length
+}
+
+/** "3-Day Full Body Plan" is stale once the week is a split, or has a different number of days. */
+function nameIsStale(name: string, program: ProgramDocument): boolean {
+  if (namesWrongSplit(name, program)) return true
+  const days = name.match(/\b(\d)\s*-?\s*days?\b/i)
+  return days !== null && Number(days[1]) !== liftingDays(program)
+}
+
+const MAX_SPLIT_LABEL = 48
+
+/** "3-Day Push / Pull / Legs", or "3-Day Split" when the workout names would not fit. */
+function splitName(program: ProgramDocument): string {
+  const names = [
+    ...new Set(
+      workoutsInOrder(program)
+        .filter(([key]) => workoutDays(program, key).length > 0)
+        .map(([, workout]) => workout.name.trim()),
+    ),
+  ]
+  const label = names.join(' / ')
+  return `${liftingDays(program)}-Day ${label && label.length <= MAX_SPLIT_LABEL ? label : 'Split'}`
+}
+
+/**
+ * A restructure builds new workouts and takes the old ones off the week. Left in place, the old
+ * ones can never be trained, still show in the plan, and the coach keeps seeing and editing
+ * them, so they are removed. When none of the old week is left, a plan name that describes the
+ * old split is replaced. Taking a workout off the week without building a new one (a rest day)
+ * keeps it, so it can go back on later.
+ */
+function tidyRestructure(base: ProgramDocument, program: ProgramDocument): void {
+  const created = Object.keys(program.workouts).some((key) => !(key in base.workouts))
+  if (!created) return
+  const kept = Object.keys(base.workouts).filter((key) => key in program.workouts)
+  const scheduledBefore = kept.filter((key) => workoutDays(base, key).length > 0)
+  const dropped = scheduledBefore.filter((key) => workoutDays(program, key).length === 0)
+  if (dropped.length === 0) return
+
+  for (const key of dropped) delete program.workouts[key]
+  const oldWeekLeft = kept.some((key) => key in program.workouts && workoutDays(program, key).length > 0)
+  if (!oldWeekLeft && nameIsStale(program.name, program)) program.name = splitName(program)
+}
+
 export function applyPlanChangeOps(
   base: ProgramDocument,
   ops: PlanChangeOp[],
@@ -308,6 +358,7 @@ export function applyPlanChangeOps(
     return { ok: false, issues: [unknownWorkoutIssue(program, value)], failedAt: i }
   }
 
+  tidyRestructure(base, program)
   refreshCues(program, applied)
   if (applied.length > 0) program.progression = refreshProgression(base, program)
 
