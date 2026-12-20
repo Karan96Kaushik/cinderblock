@@ -11,7 +11,7 @@
  * Relative imports only: this file is bundled into Lambdas.
  */
 
-export const PROGRAM_DESIGN_SKILL_VERSION = '2026-12-16'
+export const PROGRAM_DESIGN_SKILL_VERSION = '2026-12-20'
 
 export const PROGRAM_DESIGN_SKILL = `# Skill: designing a resistance-training program
 
@@ -38,11 +38,14 @@ Count working sets per muscle per week: a set counts 1 for the muscle it targets
 - Experienced (2+ years): 12-20.
 - Minimum effective dose when time is short: 4 sets per muscle per week still produces gains.
 More sets give more growth with diminishing returns; strength needs far less volume than size. Do not exceed about 20 weekly sets per muscle in an onboarding plan, and about 8-10 hard sets per muscle in one session; beyond that, fatigue rises faster than results.
-Major muscles to cover every week: quads, hamstrings, glutes, chest, back (lats and upper back), shoulders (side and rear delts get direct work on 4+ days), biceps, triceps, calves, abs. Biceps, triceps and front delts get much of their volume from compounds; add direct arm work when the athlete wants size or has 4+ days.
+Major muscles to cover every week: quads, hamstrings, glutes, chest, back (lats and upper back), shoulders (rear delts get direct work in every plan that presses; side delts on 4+ days), biceps, triceps, calves, abs. Biceps, triceps and front delts get much of their volume from compounds; add direct arm work when the athlete wants size or has 4+ days.
 
 ## 3. Exercise selection
 - Cover the movement patterns across the week: squat, hinge, horizontal push, horizontal pull, vertical push, vertical pull, single-leg, core. Add carries for general-health goals.
 - Balance: pulling sets at least equal pushing sets (more pull for upper-back or posture goals). Balance knee-dominant (squat, lunge, leg press) and hip-dominant (hinge, hip thrust, leg curl) work.
+- Rear delts: any plan with regular pressing gets a face pull, reverse fly or reverse pec deck (2-3 sets of 12-20) each week. Rows and pulldowns alone train them little.
+- Hamstrings need both jobs: a hinge (Romanian deadlift, hip thrust) and a knee-flexion exercise (seated or lying leg curl, Nordic curl) each week. A hinge alone leaves them under-trained.
+- No more than two compounds of the same pattern in one session (e.g. three presses in a row). Make the third slot an isolation or long-length movement for the same muscle, such as a cable fly or pec deck after two presses.
 - Machines and free weights build muscle equally; strength gains are specific to the tool trained. Choose by equipment and preference:
   - machines: leg press, hack squat, chest-press and shoulder-press machines, lat pulldown, seated cable row, leg curl and extension, cable work.
   - free weights: goblet / front / back squat, Romanian deadlift, dumbbell bench and incline press, dumbbell rows, split squats, overhead press.
@@ -120,6 +123,8 @@ Each exercise's notes: one or two setup or technique cues, no effort target. Sho
 - Every major muscle has a sensible weekly set count for their experience, with no muscle over about 20.
 - Each muscle is trained about twice a week when days allow, with no muscle hit hard on consecutive days.
 - Pulling at least equals pushing; knee and hip work are balanced.
+- Rear delts get direct work if the plan presses, and hamstrings get a leg curl (or Nordic) as well as a hinge.
+- No session has three or more compounds of the same pattern.
 - No exercise loads a stated injury painfully, uses missing equipment, or brings back a rejected exercise.
 - Compounds come first; sessions fit about 45-75 minutes (or the time they gave).
 - Rep ranges, effort targets and rest are sensible, and the progression rule is written down.
@@ -130,6 +135,7 @@ export const PROGRAM_DESIGN_SKILL_LITE = `# Coaching rules (defaults: what the a
 - Weekly hard sets per muscle: beginner 6-10, some experience 10-14, experienced 12-20 (max about 20). An assisting muscle counts half.
 - Sessions: 4-7 exercises (beginners 4-6), 2-4 sets each, about 12-20 sets, 45-75 minutes. Compounds first, isolation and core last.
 - Cover squat, hinge, horizontal and vertical push, horizontal and vertical pull, single-leg and core across the week. Pulling sets at least equal pushing.
+- Every week: a rear-delt exercise (face pull or reverse fly) if the plan presses, and a leg curl as well as a hinge for hamstrings. At most two compounds of one pattern per session; a third press becomes a fly, a third row a rear-delt or arm move.
 - Reps: main compounds 6-10, other compounds 8-12, isolation 10-15, calves/abs/raises 12-20. Timed holds: reps null, duration "30-45 seconds".
 - Effort is one target per phase for every exercise: weeks 1-2 3 RIR, weeks 3-6 2 RIR, week 7 1 RIR (2 for beginners, 65+ and injuries), lighter week 4+ RIR. If the plan's own phases differ, quote those. No failure on heavy barbell lifts. RIR never applies to timed holds: progress those by time.
 - Rest: 2-3 min heavy compounds, 60-90 s isolation.

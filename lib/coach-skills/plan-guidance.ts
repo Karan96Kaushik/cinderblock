@@ -63,6 +63,7 @@ const EASIER_VERSIONS: Array<[name: RegExp, easier: string]> = [
   [/\blunges?\b/i, 'take shorter steps without weights, or hold on to something steady.'],
   [/\bstep[ -]?ups?\b/i, 'use a lower step and no weights.'],
   [/\b(?:pistol|air|body ?weight) squats?\b/i, 'sit down to a box or bench and stand back up.'],
+  [/\bsliding leg curls?\b/i, 'keep your hips on the floor and slide only part of the way.'],
   [/\bnordic\b/i, 'use a band, or lower only part of the way.'],
   [/^(?:standing )?calf raises?$/i, 'use both legs and hold on to something steady.'],
 ]

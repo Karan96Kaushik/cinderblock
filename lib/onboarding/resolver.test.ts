@@ -138,3 +138,43 @@ describe('onboarding rules engine', () => {
     expect(program.globalNotes.some((note) => note.includes(notes))).toBe(true)
   })
 })
+describe('starter plans meet the program-design checks', () => {
+  const ACCESSORY = new Set(['rear_delt', 'ham_iso', 'biceps', 'triceps', 'chest_fly', 'lateral_raise'])
+  const COMPOUND_PATTERNS = new Set(['squat', 'hinge', 'h-push', 'v-push', 'h-pull', 'v-pull'])
+  const setups = ([2, 3, 4, 5, 6] as const).flatMap((daysPerWeek) =>
+    (['beginner', 'some', 'experienced'] as const).flatMap((experience) =>
+      (['machines', 'free_weights', 'both'] as const).map((equipment) => ({
+        label: `${daysPerWeek}d ${experience} ${equipment}`,
+        answers: defaultAnswers({ daysPerWeek, experience, equipment }),
+      })),
+    ),
+  )
+
+  it.each(setups)('$label', ({ answers }) => {
+    const { days } = resolveOnboardingPlan(answers)
+    const slots = days.flatMap((day) => day.slots)
+    const groups = new Set(slots.map((slot) => slot.exercise.swapGroup))
+
+    // Rear delts whenever the plan presses; hamstrings get a leg curl as well as a hinge.
+    expect(slots.some((slot) => /push/.test(slot.exercise.pattern))).toBe(true)
+    expect(groups.has('rear_delt')).toBe(true)
+    expect(groups.has('ham_iso')).toBe(true)
+    // Some pulling every week, even when pull-ups are too hard.
+    expect(slots.some((slot) => /pull/.test(slot.exercise.pattern) && !ACCESSORY.has(slot.exercise.swapGroup))).toBe(true)
+
+    for (const day of days) {
+      // At most two compounds of one pattern in a session.
+      const counts = new Map<string, number>()
+      for (const { exercise } of day.slots) {
+        if (!COMPOUND_PATTERNS.has(exercise.pattern) || ACCESSORY.has(exercise.swapGroup)) continue
+        counts.set(exercise.pattern, (counts.get(exercise.pattern) ?? 0) + 1)
+      }
+      expect(Math.max(0, ...counts.values()), day.dayKey).toBeLessThanOrEqual(2)
+      // Core and finishers stay last.
+      const firstLast = day.slots.findIndex((slot) => ['core', 'carry', 'conditioning'].includes(slot.pattern))
+      if (firstLast !== -1) {
+        expect(day.slots.slice(firstLast).every((slot) => ['core', 'carry', 'conditioning'].includes(slot.pattern)), day.dayKey).toBe(true)
+      }
+    }
+  })
+})

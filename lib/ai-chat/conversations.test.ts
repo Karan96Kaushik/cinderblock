@@ -17,11 +17,12 @@ const day = (d: PlanChangeOp['day'], scheduleWorkout: string) => op({ op: 'sched
 const BENCH = [op({ op: 'swap', from: 'Dumbbell Chest Press', to: 'Barbell Bench Press', muscles: ['Chest'] })]
 const SQUAT = [op({ op: 'swap', workout: 'lowerA', from: 'Goblet Squat', to: 'Leg Press', muscles: ['Quads'] })]
 const CURLS = [op({ op: 'add', exercise: 'Hammer Curls', sets: 3, reps: '10-12', muscles: ['Biceps'] })]
-const FEWER = [op({ op: 'remove', exercise: 'Push-Ups' })]
+const FEWER = [op({ op: 'remove', workout: 'upperB', exercise: 'Push-Ups' })]
+const SHORTER = [op({ op: 'remove', exercise: 'Cable Woodchops' })]
 const HARDER = [
   op({ op: 'set', exercise: 'Dumbbell Chest Press', sets: 4 }),
   op({ op: 'set', workout: 'lowerA', exercise: 'Goblet Squat', sets: 4 }),
-  op({ op: 'set', workout: 'upperB', exercise: 'Lateral Raises', sets: 4 }),
+  op({ op: 'set', workout: 'upperB', exercise: 'Shoulder Press Machine', sets: 4 }),
 ]
 const asked = (user: string, coach: string): ChatTurn[] => [
   { role: 'user', content: user },
@@ -51,8 +52,8 @@ describe('plan updates go through in full', () => {
     ['More arms please', CURLS],
     ['Get rid of push-ups', FEWER],
     ['Remove push-ups and tell me why they were there', FEWER],
-    ['Make upper A shorter', FEWER],
-    ['Make Monday shorter', FEWER],
+    ['Make upper A shorter', SHORTER],
+    ['Make Monday shorter', SHORTER],
     ['Make it harder', HARDER],
     ['Can we make it harder?', HARDER],
     ['Is this enough? Make it harder', HARDER],

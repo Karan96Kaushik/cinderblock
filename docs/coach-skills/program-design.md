@@ -7,7 +7,7 @@ The prompt text lives in [lib/coach-skills/program-design.ts](../../lib/coach-sk
 
 This note records why each rule says what it says. If you change a number in the skill, update it here, and make sure the lite skill never contradicts the full one.
 
-Skill version: 2026-12-16.
+Skill version: 2026-12-20.
 
 ## How to read the confidence column
 
@@ -27,6 +27,7 @@ Some primary papers were behind paywalls or blocked automated fetching. In those
 | Minimum dose about 4 sets per muscle per week | Iversen et al. 2021, "No Time to Lift?": at least 4 weekly sets per muscle at 6–15 RM; weekly volume matters more than frequency. | Moderate |
 | Machines and free weights equal for hypertrophy; strength is specific to the tool | Haugen et al. 2023 (13 studies, 1,016 participants): no difference in hypertrophy; free-weight training improved free-weight strength tests more. | Strong |
 | Favour full range and long muscle lengths | Wolf et al. 2023: full range beats partial range for hypertrophy, likely because of muscle length. A later meta-analysis found training at long lengths better for overall hypertrophy (small effect, ES about 0.28). Lengthened partials look promising but the intervals are wide. Kept as a tie-breaker, not a rule. | Moderate |
+| Rear-delt work in any plan that presses; hamstrings get a leg curl as well as a hinge; at most two same-pattern compounds per session | Hamstrings do two jobs (hip extension and knee flexion), and the long-length evidence above favours seated leg curls for their knee-flexion role. Rows and pulldowns load the rear delts lightly compared with direct work. The two-compound cap stops plans stacking redundant presses or rows that tire the same assisting muscles (front delts, triceps, biceps) for little extra gain on the target. Added after reviewing coach-built plans that had three presses in a row, no leg curl and no rear-delt work. | Practice |
 | Compounds first | Nunes et al. 2021: no effect of order on hypertrophy, and none on strength overall; multi-joint lifts gain more strength when done first. *Subgroup figures secondary.* Also follows from fatigue and safety on heavy lifts. | Moderate + Practice |
 | Hypertrophy across about 5–30 reps; heavy loads for maximal strength | Schoenfeld et al. 2017: hypertrophy similar across loads, 1RM strength better with high loads. Lopez et al. 2021 network meta-analysis (sets to failure): hypertrophy independent of load; strength best with ≤8RM. Grgic et al. 2020: same at the fibre level. | Strong |
 | Default rep ranges per exercise type | Practical defaults inside the range above, chosen for safety (fewer very low-rep sets for novices), time and joint comfort. | Practice |

@@ -84,19 +84,36 @@ function variantRank(workoutKey: string): number {
   return 0
 }
 
+/** Single-joint work. A slot takes one only when it names the group, so a press slot never gets a fly. */
+const ACCESSORY_GROUPS = new Set(['rear_delt', 'ham_iso', 'biceps', 'triceps', 'chest_fly', 'lateral_raise'])
+
+/** Accessories that can stand in for a compound when none fits, e.g. a machines-only hinge slot. */
+const STAND_INS: Partial<Record<CatalogueExercise['pattern'], string[]>> = { hinge: ['ham_iso'] }
+
+type SlotGroups = readonly string[] | undefined
+
+function forSlot(exercises: CatalogueExercise[], groups: SlotGroups): CatalogueExercise[] {
+  if (groups) return exercises.filter((exercise) => groups.includes(exercise.swapGroup))
+  return exercises.filter((exercise) => !ACCESSORY_GROUPS.has(exercise.swapGroup))
+}
+
 function pickExercise(
   pattern: CatalogueExercise['pattern'],
   profile: AthleteProfile,
   avoidIds?: ReadonlySet<string>,
   previousId?: string,
+  groups?: SlotGroups,
 ): { exercise: CatalogueExercise; reason?: string } | null {
   const avoid = avoidIds ?? new Set<string>()
-  const candidates = exercisesForPattern(pattern).filter(
-    (ex) =>
-      !avoid.has(ex.id) &&
-      !shouldAvoid(ex, profile.injuryFlags) &&
-      ex.difficulty <= maxDifficulty(profile.experience) &&
-      equipmentMatches(ex, profile.equipment),
+  const candidates = forSlot(
+    exercisesForPattern(pattern).filter(
+      (ex) =>
+        !avoid.has(ex.id) &&
+        !shouldAvoid(ex, profile.injuryFlags) &&
+        ex.difficulty <= maxDifficulty(profile.experience) &&
+        equipmentMatches(ex, profile.equipment),
+    ),
+    groups,
   )
 
   const preferUni =
@@ -124,7 +141,7 @@ function pickExercise(
   let reason: string | undefined
 
   if (!picked && previousId && !avoid.has(previousId)) {
-    const fallback = exercisesForPattern(pattern).find(
+    const fallback = forSlot(exercisesForPattern(pattern), groups).find(
       (exercise) =>
         exercise.id === previousId &&
         !shouldAvoid(exercise, profile.injuryFlags) &&
@@ -218,22 +235,77 @@ function resolveDaySlots(
     if (variant > 0) {
       for (const id of reservedIds) avoid.add(id)
     }
-    let picked = pickExercise(slot.pattern, profile, avoid)
+    let picked = pickExercise(slot.pattern, profile, avoid, undefined, slot.groups)
     if (!picked && variant > 0) {
-      picked = pickExercise(slot.pattern, profile, usedToday)
+      picked = pickExercise(slot.pattern, profile, usedToday, undefined, slot.groups)
+    }
+    if (!picked && slot.fallback) {
+      picked = pickExercise(slot.fallback, profile, usedToday, undefined, slot.groups)
+    }
+    const standIns = STAND_INS[slot.pattern]
+    if (!picked && !slot.groups && standIns) {
+      picked = pickExercise(slot.pattern, profile, usedToday, undefined, standIns)
     }
     if (!picked) continue
     usedToday.add(picked.exercise.id)
     resolved.push({
       slotId: slot.slotId,
-      pattern: slot.pattern,
+      pattern: picked.exercise.pattern,
       exercise: picked.exercise,
-      sets: setsForExperience(profile.experience, slot.pattern),
+      sets: setsForExperience(profile.experience, picked.exercise.pattern),
       reason: picked.reason,
     })
   }
 
   return resolved
+}
+
+/** Accessories every week needs, and the slot patterns that mark a day able to take one. */
+const WEEKLY_ACCESSORIES: Array<{ group: string; pattern: CatalogueExercise['pattern']; label: string; needs: RegExp; day: RegExp }> = [
+  // Pressing without rear-delt work leaves shoulders unbalanced.
+  { group: 'rear_delt', pattern: 'h-pull', label: 'Rear delts', needs: /push/, day: /pull/ },
+  // A hinge trains hamstrings at the hip; they also need knee flexion.
+  { group: 'ham_iso', pattern: 'hinge', label: 'Leg curl', needs: /hinge/, day: /hinge|squat/ },
+]
+
+/** A day this long takes a weekly accessory in place of a lunge, where it can. */
+const MAX_DAY_EXERCISES = 7
+
+/** Goes before core, carries and finishers, which stay last. */
+const LAST_PATTERNS = new Set(['core', 'carry', 'conditioning'])
+
+/** Adds any weekly accessory the templates left out, on the eligible day with the fewest exercises. */
+function addWeeklyAccessories(days: ResolvedDayPreview[], profile: AthleteProfile): void {
+  for (const need of WEEKLY_ACCESSORIES) {
+    const slots = days.flatMap((day) => day.slots)
+    if (slots.some((slot) => slot.exercise.swapGroup === need.group)) continue
+    if (!slots.some((slot) => need.needs.test(slot.pattern))) continue
+    const eligible = days.filter((day) => day.slots.some((slot) => need.day.test(slot.pattern)))
+    const added = (day: ResolvedDayPreview) => day.slots.filter((slot) => slot.slotId.endsWith('-weekly')).length
+    const day = [...eligible].sort((a, b) => added(a) - added(b) || a.slots.length - b.slots.length)[0]
+    if (!day) continue
+    const usedToday = new Set(day.slots.map((slot) => slot.exercise.id))
+    const picked = pickExercise(need.pattern, profile, usedToday, undefined, [need.group])
+    if (!picked) continue
+    const slot: ResolvedSlot = {
+      slotId: `${need.group}-weekly`,
+      pattern: need.pattern,
+      exercise: picked.exercise,
+      sets: setsForExperience(profile.experience, need.pattern),
+      reason: picked.reason,
+    }
+    // A long day swaps out a lunge that another day already covers, rather than growing.
+    const lungeElsewhere = days.some((other) => other !== day && other.slots.some((s) => s.pattern === 'lunge'))
+    const trim = day.slots.length >= MAX_DAY_EXERCISES && lungeElsewhere
+      ? day.slots.findIndex((s) => s.pattern === 'lunge')
+      : -1
+    if (trim !== -1) {
+      day.slots[trim] = slot
+      continue
+    }
+    const at = day.slots.findIndex((s) => LAST_PATTERNS.has(s.pattern))
+    day.slots.splice(at === -1 ? day.slots.length : at, 0, slot)
+  }
 }
 
 /** Every training day for this profile, with A/B variants kept distinct. */
@@ -258,6 +330,7 @@ export function resolveTrainingDays(answers: OnboardingAnswers, bca?: BcaHints):
     })
   }
 
+  addWeeklyAccessories(days, profile)
   return days
 }
 
