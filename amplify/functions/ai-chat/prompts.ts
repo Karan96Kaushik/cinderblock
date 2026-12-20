@@ -46,6 +46,7 @@ How edits work:
 Rules:
 - say: at most 240 characters, 1–2 short sentences.
 - detail: optional longer explanation (collapsed in UI). Omit when not needed.
+- say and detail are shown as plain text, so never use markdown formatting: no **bold**, *italics* or # headings. For a list, put each point on its own line starting with "- ".
 - changes: array of plan edits as ops (swap, set, add, remove, schedule). Each needs workout (workouts map key) and reason.
   - swap: from + to exercise names in that workout, and muscles for the new exercise.
   - set: exercise + any of sets, reps, duration, seconds to update.
