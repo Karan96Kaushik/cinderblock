@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
-import { FileUp, Loader2, ScanLine } from 'lucide-react'
+import { FileUp, Loader2, MessageCircle, ScanLine, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Haptic } from '@/lib/haptics'
 import { useAuth } from '@/hooks/use-auth'
@@ -17,6 +18,9 @@ import {
 import type { BcaDocument } from '@/lib/bca/schema'
 import type { ParseBcaResponse } from '@/lib/amplify/ai-functions'
 import type { SanityIssue } from '@/lib/bca/sanity'
+import { pickCoachScans } from '@/lib/bca/coach-context'
+import { coachNavState } from '@/lib/ai-chat'
+import { paths } from '@/lib/routes'
 import { BcaReviewSheet } from './bca-review-sheet'
 
 type PipelineState =
@@ -40,6 +44,18 @@ export function BcaUploadPanel() {
   const [scans, setScans] = useState<BodyScanRow[]>([])
   const [saving, setSaving] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  /** Scans on record (one per day, any source), which is what the coach compares. */
+  const [scanCount, setScanCount] = useState(0)
+  const [justSaved, setJustSaved] = useState(false)
+  const navigate = useNavigate()
+
+  const openCoach = (autoAsk: boolean) => {
+    Haptic.light()
+    setJustSaved(false)
+    navigate(paths.aiChat('discuss'), {
+      state: coachNavState({ kind: 'after_scan', scanCount: Math.max(scanCount, 1), autoAsk }),
+    })
+  }
 
   const canUseBca =
     isSupabaseConfigured() && isSupabaseEnabled && isAuthenticated && isBcaParseConfigured()
@@ -49,6 +65,7 @@ export function BcaUploadPanel() {
     try {
       const rows = await listBodyScans(user.id)
       setScans(rows.filter((r) => r.source === 'upload'))
+      setScanCount(pickCoachScans(rows, Number.MAX_SAFE_INTEGER).length)
     } catch {
       // Table may not exist until migration runs — ignore for local dev.
     }
@@ -66,6 +83,7 @@ export function BcaUploadPanel() {
   const handleFile = async (file: File | undefined) => {
     if (!file || !user?.id) return
     setError(null)
+    setJustSaved(false)
     setPipeline({ step: 'preparing' })
 
     try {
@@ -134,6 +152,7 @@ export function BcaUploadPanel() {
       setSheetOpen(false)
       setPipeline({ step: 'idle' })
       await refreshScans()
+      setJustSaved(true)
       Haptic.success()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed')
@@ -175,8 +194,16 @@ export function BcaUploadPanel() {
         }}
       />
 
+      {justSaved && (
+        <ScanSavedCard
+          hasEarlierScans={scanCount > 1}
+          onAsk={() => openCoach(true)}
+          onDismiss={() => setJustSaved(false)}
+        />
+      )}
+
       {scans.length > 0 && (
-        <BcaScanList scans={scans} />
+        <BcaScanList scans={scans} onAskCoach={justSaved ? undefined : () => openCoach(false)} />
       )}
 
       <BcaReviewSheet
@@ -258,10 +285,67 @@ function BcaUploadCard({
   )
 }
 
-function BcaScanList({ scans }: { scans: BodyScanRow[] }) {
+function ScanSavedCard({
+  hasEarlierScans,
+  onAsk,
+  onDismiss,
+}: {
+  hasEarlierScans: boolean
+  onAsk: () => void
+  onDismiss: () => void
+}) {
+  return (
+    <div
+      role="status"
+      className="mt-4 rounded-xl border border-neon-orange/50 bg-card p-4 shadow-sm"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-sans text-sm font-medium">Scan saved</p>
+          <p className="font-mono text-xs text-text-secondary mt-1 leading-relaxed">
+            {hasEarlierScans
+              ? 'Your coach can compare it with your earlier scans and tell you how you are progressing.'
+              : 'Your coach can explain what this scan says and what to focus on.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="text-text-secondary hover:text-foreground shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={onAsk}
+        data-haptic="light"
+        className="mt-3 w-full min-h-[44px] rounded-lg bg-neon-orange text-primary-foreground font-mono text-sm font-bold tracking-wider uppercase flex items-center justify-center gap-2"
+      >
+        <MessageCircle className="w-4 h-4" />
+        Get coach feedback
+      </button>
+    </div>
+  )
+}
+
+function BcaScanList({ scans, onAskCoach }: { scans: BodyScanRow[]; onAskCoach?: () => void }) {
   return (
     <div className="mt-4 space-y-2">
-      <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Recent scans</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Recent scans</p>
+        {onAskCoach && (
+          <button
+            type="button"
+            onClick={onAskCoach}
+            className="font-mono text-xs text-neon-orange flex items-center gap-1"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            Ask coach
+          </button>
+        )}
+      </div>
       {scans.slice(0, 5).map((scan) => (
         <div
           key={scan.id}

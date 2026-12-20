@@ -4,6 +4,7 @@ import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_MAX_PLAN_CONTEXT_CHARS,
   AI_CHAT_MAX_RECENT_TURNS,
+  AI_CHAT_MAX_SCAN_CONTEXT_CHARS,
   AI_CHAT_MAX_SUMMARY_CHARS,
   AI_CHAT_MAX_TURN_CONTENT_CHARS,
   type AiChatMode,
@@ -25,6 +26,8 @@ type ChatRequest = {
   programContext?: string | null
   recentTurns?: ChatTurn[]
   newMessage?: string
+  /** The user's body scans in plain text (lib/bca/coach-context). Absent when the app could not read them. */
+  scanContext?: string | null
   /** Legacy field name — same as programContext (plaintext plan). */
   currentPlanContext?: string | null
 }
@@ -126,11 +129,17 @@ export const handler = async (
       model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined,
     })
 
+    const scanContext =
+      typeof body?.scanContext === 'string' && body.scanContext.trim()
+        ? body.scanContext.trim().slice(0, AI_CHAT_MAX_SCAN_CONTEXT_CHARS)
+        : null
+
     const program = readProgram(rawProgram)
     const userPayload = buildCoachContext({
       actualWeek: program ? describeWeek(program) : null,
       runningSummary,
       programJson: programContext,
+      bodyScans: scanContext,
       recentTurns,
       newMessage,
     })
@@ -157,6 +166,7 @@ export const handler = async (
       mode,
       changeCount: reply.changes.length,
       intent: reply.intent,
+      hasScans: scanContext !== null,
       outcome,
       retried,
     })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, FileText, History, Loader2, Save, Send, Sparkles, X } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useActiveProgram } from '@/hooks/use-active-program'
@@ -7,8 +7,10 @@ import { useWorkoutAIChat } from '@/hooks/useWorkoutAIChat'
 import {
   buildContextStarters,
   buildStarters,
+  coachNavState,
   contextTitle,
   parseCoachEntryContext,
+  scanProgressMessage,
   type AiChatMode,
   type AiChatUiMessage,
   type CoachChip,
@@ -89,6 +91,7 @@ function Bubble({
 
 export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
   const { pathname, state: routeState } = useLocation()
+  const navigate = useNavigate()
   // The bottom dock is fixed over the page, so the composer must sit above it.
   const dockVisible = showsDock(pathname)
   const { user, isAuthenticated, isSupabaseEnabled, isLoading } = useAuth()
@@ -119,6 +122,18 @@ export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
   )
   const [contextDismissed, setContextDismissed] = useState(false)
   const showContextStarters = Boolean(entryContext) && !contextDismissed
+
+  // Opened from "Get coach feedback" after a new body scan: ask once, straight away.
+  const autoAskedRef = useRef(false)
+  useEffect(() => {
+    if (autoAskedRef.current || entryContext?.kind !== 'after_scan' || !entryContext.autoAsk) return
+    if (isLoading || !user?.id || chat.isStreaming) return
+    autoAskedRef.current = true
+    // Clear autoAsk from the route state so a reload or Back doesn't ask again.
+    navigate(pathname, { replace: true, state: coachNavState({ ...entryContext, autoAsk: false }) })
+    sendStarter(scanProgressMessage(entryContext.scanCount))
+    // sendStarter is recreated each render; the ref makes this run once.
+  }, [entryContext, isLoading, user?.id, chat.isStreaming, navigate, pathname])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })

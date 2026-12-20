@@ -35,6 +35,10 @@ import { validateProgramDocument, type ProgramDocument, type ProgramIssue } from
 import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
 import { readDefaultRunningPlan } from '@/lib/running'
 import { assignNextProgramVersion } from '@/lib/program-version'
+import { loadScanCoachContext } from '@/lib/supabase/body-scans'
+
+/** Scans change rarely; re-read them at most this often while a chat is open. */
+const SCAN_CONTEXT_TTL_MS = 5 * 60 * 1000
 
 function createSessionId() {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -112,6 +116,22 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
   const messagesRef = useRef(messages)
   messagesRef.current = messages
   const baselineProgramRef = useRef(initialProgram(mode, currentProgram))
+  const scanContextRef = useRef<{ userId: string | null; at: number; value: string | null } | null>(null)
+
+  const readScanContext = useCallback(async (): Promise<string | null> => {
+    const cached = scanContextRef.current
+    if (cached && cached.userId === userId && cached.value !== null && Date.now() - cached.at < SCAN_CONTEXT_TTL_MS) {
+      return cached.value
+    }
+    const value = await loadScanCoachContext(userId)
+    scanContextRef.current = { userId, at: Date.now(), value }
+    return value
+  }, [userId])
+
+  // Start reading scans as the chat opens so the first message doesn't wait on it.
+  useEffect(() => {
+    void readScanContext()
+  }, [readScanContext])
 
   useEffect(() => {
     // Mid-reply the messages are ahead of the session, so wait for the turn to finish.
@@ -212,10 +232,12 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       abortRef.current = controller
 
       try {
+        const scanContext = await readScanContext()
         const rawReply = await requestAiCoach({
           mode: session.mode,
           runningSummary,
           programContext,
+          scanContext,
           recentTurns: trimmed.recentTurns.slice(0, -1),
           newMessage,
           signal: controller.signal,
@@ -312,7 +334,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         abortRef.current = null
       }
     },
-    [isLoading, isSaving, session, updateSession],
+    [isLoading, isSaving, session, updateSession, readScanContext],
   )
 
   const canSave =

@@ -38,6 +38,13 @@ export type CoachEntryContext =
       workout: string
       skipped?: number
     }
+  | {
+      kind: 'after_scan'
+      /** Scans on record including the new one; 1 means there is nothing to compare yet. */
+      scanCount: number
+      /** Send the progress question as soon as the chat opens. */
+      autoAsk?: boolean
+    }
 
 export const STARTER_GROUP_LABELS: Record<StarterGroup, string> = {
   today: 'Today',
@@ -219,6 +226,34 @@ export function buildContextStarters(context: CoachEntryContext): Starter[] {
     return list
   }
 
+  if (context.kind === 'after_scan') {
+    return [
+      {
+        id: 'scan-progress',
+        label: context.scanCount > 1 ? 'How am I progressing?' : 'What does my scan say?',
+        group: 'learn',
+        steps: [],
+        compose: fixed(scanProgressMessage(context.scanCount)),
+      },
+      {
+        id: 'scan-plan',
+        label: 'Should my plan change?',
+        group: 'adjust',
+        steps: [],
+        compose: fixed(
+          'Based on my latest body scan, should anything in my training plan change? Tell me first; don\'t edit it yet.',
+        ),
+      },
+      {
+        id: 'scan-explain',
+        label: 'Explain my results',
+        group: 'learn',
+        steps: [],
+        compose: fixed('Explain the main numbers on my latest body scan in plain words.'),
+      },
+    ]
+  }
+
   const { workout, skipped } = context
   const skippedNote = skipped ? ` I skipped ${skipped} exercise${skipped === 1 ? '' : 's'}.` : ''
   return [
@@ -253,8 +288,17 @@ export function buildContextStarters(context: CoachEntryContext): Starter[] {
   ]
 }
 
+/** The question asked when the coach is opened from a new body scan. */
+export function scanProgressMessage(scanCount: number): string {
+  return scanCount > 1
+    ? "I've just uploaded a new body scan. Compare it with my earlier scans: how am I progressing, and what should I focus on next?"
+    : "I've just uploaded my first body scan. What does it tell you, and what should I focus on?"
+}
+
 export function contextTitle(context: CoachEntryContext): string {
-  return context.kind === 'exercise' ? `About ${context.exercise}` : `How was ${context.workout}?`
+  if (context.kind === 'exercise') return `About ${context.exercise}`
+  if (context.kind === 'after_scan') return 'About your new scan'
+  return `How was ${context.workout}?`
 }
 
 /** Reads router state defensively: it can be anything after a reload or a bad link. */
@@ -271,6 +315,10 @@ export function parseCoachEntryContext(state: unknown): CoachEntryContext | null
       workout: str(c.workout),
       lastSession: str(c.lastSession) ?? null,
     }
+  }
+  if (c.kind === 'after_scan') {
+    const count = typeof c.scanCount === 'number' && c.scanCount >= 1 ? Math.min(Math.floor(c.scanCount), 999) : 1
+    return { kind: 'after_scan', scanCount: count, autoAsk: c.autoAsk === true }
   }
   if (c.kind === 'after_workout' && str(c.workout)) {
     return {

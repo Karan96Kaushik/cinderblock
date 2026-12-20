@@ -113,3 +113,30 @@ describe('coach chips', () => {
     expect(reply.chips.map((c) => c.action)).toEqual(['save', 'send'])
   })
 })
+
+describe('after-scan coach entry', () => {
+  it('asks for a comparison when there are earlier scans', () => {
+    const [progress] = buildContextStarters({ kind: 'after_scan', scanCount: 3 })
+    expect(progress.label).toBe('How am I progressing?')
+    expect(progress.compose([])).toContain('Compare it with my earlier scans')
+  })
+
+  it('asks about a first scan without promising a trend', () => {
+    const [progress] = buildContextStarters({ kind: 'after_scan', scanCount: 1 })
+    expect(progress.label).toBe('What does my scan say?')
+    expect(progress.compose([])).toContain('first body scan')
+  })
+
+  it('reads after-scan router state defensively', () => {
+    expect(parseCoachEntryContext({ coach: { kind: 'after_scan', scanCount: 2, autoAsk: true } })).toEqual({
+      kind: 'after_scan',
+      scanCount: 2,
+      autoAsk: true,
+    })
+    expect(parseCoachEntryContext({ coach: { kind: 'after_scan', scanCount: 'lots', autoAsk: 'yes' } })).toEqual({
+      kind: 'after_scan',
+      scanCount: 1,
+      autoAsk: false,
+    })
+  })
+})

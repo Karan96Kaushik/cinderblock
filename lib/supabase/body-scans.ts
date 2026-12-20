@@ -1,7 +1,8 @@
-import { supabase } from '@/utils/supabase'
+import { isSupabaseConfigured, supabase } from '@/utils/supabase'
 import type { BcaDocument } from '@/lib/bca/schema'
 import { promoteBcaHotFields } from '@/lib/bca/promote'
 import { buildPrintoutHistoryRows, type ExistingScanForDedupe } from '@/lib/bca/history'
+import { buildScanCoachContext, type CoachScanInput } from '@/lib/bca/coach-context'
 import { BCA_STORAGE_BUCKET, bcaStoragePath, blobToBase64, sha256Hex } from '@/lib/bca/file-hash'
 import type { PreparedBcaFile } from '@/lib/bca/image-prep'
 import { parseBcaUpload, type ParseBcaResponse } from '@/lib/amplify/ai-functions'
@@ -53,6 +54,29 @@ export async function listBodyScans(userId: string): Promise<BodyScanRow[]> {
 
   if (error) throw new Error(error.message)
   return (data ?? []) as BodyScanRow[]
+}
+
+const COACH_SCAN_COLUMNS =
+  'scanned_at, source, device_brand, device_model, weight_kg, smm_kg, bfm_kg, pbf_pct, visceral_fat_level, bmr_kcal, phase_angle_deg, needs_review, extraction_confidence, data'
+
+/**
+ * The user's body scans as plain text for the coach. Null when they could not be read
+ * (offline, signed out, table missing), so the coach is told nothing rather than "no scans".
+ */
+export async function loadScanCoachContext(userId: string | null): Promise<string | null> {
+  if (!userId || !isSupabaseConfigured()) return null
+  try {
+    const { data, error } = await supabase
+      .from('body_scans')
+      .select(COACH_SCAN_COLUMNS)
+      .eq('user_id', userId)
+      .order('scanned_at', { ascending: false })
+      .limit(30)
+    if (error) return null
+    return buildScanCoachContext((data ?? []) as unknown as CoachScanInput[])
+  } catch {
+    return null
+  }
 }
 
 export async function findScanBySha256(

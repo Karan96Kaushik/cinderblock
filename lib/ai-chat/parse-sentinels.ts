@@ -19,6 +19,8 @@ export const AI_CHAT_MAX_MESSAGE_CHARS = 4_000
 export const AI_CHAT_MAX_SUMMARY_CHARS = 8_000
 export const AI_CHAT_MAX_PLAN_CONTEXT_CHARS = 24_000
 export const AI_CHAT_MAX_TURN_CONTENT_CHARS = 8_000
+/** Body-scan summary built by lib/bca/coach-context (a few scans, well under this). */
+export const AI_CHAT_MAX_SCAN_CONTEXT_CHARS = 3_000
 
 export type ChatRole = 'user' | 'assistant'
 
