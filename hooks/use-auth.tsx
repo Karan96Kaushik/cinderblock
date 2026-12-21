@@ -55,7 +55,8 @@ type AuthContextValue = {
   lastSyncedAt: number | null
   error: string | null
   login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string) => Promise<void>
+  /** Resolves `needsEmailConfirmation: true` when the account exists but must be confirmed by email first. */
+  register: (email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>
   requestPasswordReset: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
   logout: () => Promise<void>
@@ -341,9 +342,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Email confirmation enabled: user exists but no session yet
       if (!data.session) {
-        if (data.user) {
-          throw new Error('Account created. Check your email to confirm, then sign in.')
-        }
+        if (data.user) return { needsEmailConfirmation: true }
         throw new Error('Sign up failed')
       }
 
@@ -362,7 +361,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         setIsSyncing(false)
       }
-      return
+      return { needsEmailConfirmation: false }
     }
 
     if (backend === 'api') {
@@ -381,7 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         setIsSyncing(false)
       }
-      return
+      return { needsEmailConfirmation: false }
     }
 
     throw new Error('Cloud sync is not configured')

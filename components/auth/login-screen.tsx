@@ -42,6 +42,7 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const [infoMessage, setInfoMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   // Intentional visit to /login — clear skip cache so redirects work after leaving
   useEffect(() => {
@@ -73,6 +74,7 @@ export function LoginScreen() {
     setMode(next)
     setLocalError(null)
     setInfoMessage(null)
+    setSuccessMessage(null)
     clearError()
     setPassword('')
     setConfirmPassword('')
@@ -83,6 +85,7 @@ export function LoginScreen() {
     setSubmitting(true)
     setLocalError(null)
     setInfoMessage(null)
+    setSuccessMessage(null)
     clearError()
 
     try {
@@ -107,7 +110,12 @@ export function LoginScreen() {
       if (mode === 'login') {
         await login(email, password)
       } else {
-        await register(email, password)
+        const { needsEmailConfirmation } = await register(email, password)
+        if (needsEmailConfirmation) {
+          Haptic.success()
+          setSuccessMessage('Account created. Check your email to confirm, then sign in.')
+          return
+        }
       }
       clearLoginSkipped()
       Haptic.success()
@@ -277,6 +285,10 @@ export function LoginScreen() {
 
                 {displayError && (
                   <p className="font-mono text-xs text-neon-red">{displayError}</p>
+                )}
+
+                {successMessage && (
+                  <p className="font-mono text-xs text-neon-green">{successMessage}</p>
                 )}
 
                 {infoMessage && (
