@@ -66,7 +66,9 @@ type AuthContextValue = {
 /**
  * Where Supabase email links (confirm sign-up, reset password) send the user.
  * Hardcoded to the beta deployment for now; override with VITE_AUTH_REDIRECT_URL.
- * The URL must also be in Supabase → Authentication → URL Configuration → Redirect URLs.
+ * Sign-up confirmation goes to /onboarding and password reset to /login on this origin,
+ * so Supabase → Authentication → URL Configuration → Redirect URLs must allow both
+ * (for example https://beta.d1yasqjuytnxh5.amplifyapp.com/**).
  */
 const DEFAULT_AUTH_REDIRECT_URL = 'https://beta.d1yasqjuytnxh5.amplifyapp.com/'
 
@@ -332,7 +334,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error: authError } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: authRedirectUrl() },
+        // Land confirmed accounts on setup, not Home. The route sends anyone already onboarded home.
+        options: { emailRedirectTo: new URL(paths.onboarding(), authRedirectUrl()).toString() },
       })
       if (authError) throw new Error(formatAuthError(authError))
 

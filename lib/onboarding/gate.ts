@@ -21,3 +21,23 @@ export function shouldRedirectToOnboarding(args: {
   if (args.server === 'pending' || args.server === 'complete') return false
   return args.server === 'absent' || args.server === 'unknown'
 }
+
+export type OnboardingRouteState = 'wait' | 'show' | 'leave'
+
+/**
+ * What /onboarding should do. Sign-up confirmation links land here directly, so:
+ * wait (splash) until the session and first sync settle, send accounts that already
+ * have a plan home (an old confirm link must not restart setup), otherwise show it.
+ */
+export function onboardingRouteState(args: {
+  isLoading: boolean
+  isAuthenticated: boolean
+  localComplete: boolean
+  server: OnboardingServerSignal
+}): OnboardingRouteState {
+  if (args.isLoading) return 'wait'
+  if (!args.isAuthenticated) return 'show'
+  if (args.localComplete || args.server === 'complete') return 'leave'
+  if (args.server === 'pending') return 'wait'
+  return 'show'
+}

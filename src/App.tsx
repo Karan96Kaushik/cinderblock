@@ -18,7 +18,8 @@ import { AiChatPage } from '@/components/gym/ai-chat/ai-chat-page'
 import { LoginScreen, hasSkippedLogin } from '@/components/auth/login-screen'
 import { paths, type AiChatModeParam } from '@/lib/routes'
 import { OnboardingPage } from '@/components/onboarding/onboarding-page'
-import { shouldRedirectToOnboarding } from '@/lib/onboarding/gate'
+import { onboardingRouteState, shouldRedirectToOnboarding } from '@/lib/onboarding/gate'
+import { Spinner } from '@/components/ui/spinner'
 import {
   getOnboardingServerSignal,
   resolveOnboardingServerSignal,
@@ -27,11 +28,8 @@ import {
 import { isOnboardingComplete } from '@/lib/onboarding/storage'
 
 
-function OnboardingRedirect() {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { user, isAuthenticated, isLoading } = useAuth()
-  const userId = user?.id ?? null
+function useOnboardingServerSignal(userId: string | null) {
+  const { isLoading } = useAuth()
   const server = useSyncExternalStore(
     subscribeOnboardingServerSignal,
     () => (userId ? getOnboardingServerSignal(userId) : 'pending'),
@@ -44,8 +42,20 @@ function OnboardingRedirect() {
     void resolveOnboardingServerSignal(userId)
   }, [isLoading, userId])
 
+  return server
+}
+
+function OnboardingRedirect() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { user, isAuthenticated } = useAuth()
+  const userId = user?.id ?? null
+  const server = useOnboardingServerSignal(userId)
+
+  // Act as soon as the account and its plan lookup are known. Waiting for the whole
+  // first sync left new accounts looking at Home for a few seconds before setup.
   useEffect(() => {
-    if (isLoading) return
+    if (!userId) return
     const localComplete = isOnboardingComplete(userId)
     if (
       !shouldRedirectToOnboarding({
@@ -58,9 +68,32 @@ function OnboardingRedirect() {
       return
     }
     navigate(paths.onboarding(), { replace: true })
-  }, [isAuthenticated, isLoading, location.pathname, navigate, server, userId])
+  }, [isAuthenticated, location.pathname, navigate, server, userId])
 
   return null
+}
+
+function OnboardingRoute() {
+  const navigate = useNavigate()
+  const { user, isAuthenticated, isLoading } = useAuth()
+  const userId = user?.id ?? null
+  const server = useOnboardingServerSignal(userId)
+  const state = onboardingRouteState({
+    isLoading,
+    isAuthenticated,
+    localComplete: isOnboardingComplete(userId),
+    server,
+  })
+
+  if (state === 'leave') return <Navigate to={paths.home()} replace />
+  if (state === 'wait') {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Spinner className="size-6 text-muted-foreground" />
+      </div>
+    )
+  }
+  return <OnboardingPage onDone={() => navigate(paths.home())} />
 }
 
 function OptionalLoginRedirect() {
@@ -104,10 +137,7 @@ function AppRoutes() {
       <OnboardingRedirect />
       <OptionalLoginRedirect />
       <Routes>
-        <Route
-          path="/onboarding"
-          element={<OnboardingPage onDone={() => navigate(paths.home())} />}
-        />
+        <Route path="/onboarding" element={<OnboardingRoute />} />
         <Route path="/login" element={<LoginScreen />} />
         <Route
           path="/"
