@@ -77,9 +77,11 @@ export function BcaUploadStep({ onContinue, onSkipAll }: BcaUploadStepProps) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onContinue} disabled={parsing}>
-          {ready ? 'Continue with scan' : 'Continue without waiting'}
-        </Button>
+        {state.status !== 'idle' && (
+          <Button onClick={onContinue}>
+            {parsing ? 'Continue without waiting' : ready ? 'Continue with scan' : 'Continue'}
+          </Button>
+        )}
         <Button
           variant="outline"
           onClick={() => {
