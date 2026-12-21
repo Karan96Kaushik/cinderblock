@@ -18,6 +18,7 @@ const TABS = [
 
 export function showsDock(pathname: string): boolean {
   if (pathname.startsWith('/login')) return false
+  if (pathname.startsWith('/onboarding')) return false
   if (pathname.startsWith('/program-editor')) return false
   if (pathname.includes('/workout') || pathname.includes('/select')) return false
   if (pathname.startsWith('/running/session')) return false
