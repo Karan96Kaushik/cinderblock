@@ -18,7 +18,7 @@ export {
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'update'
 
-/** Full-screen optional sign-in. App works without an account. */
+/** Full-screen sign-in. An account is required whenever cloud sign-in is configured. */
 export function LoginScreen() {
   const navigate = useNavigate()
   const {
@@ -166,7 +166,7 @@ export function LoginScreen() {
               Cinderblock
             </h1>
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground mt-1">
-              Optional cloud sync
+              {isCloudEnabled ? 'Sign in to continue' : 'Local mode'}
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export function LoginScreen() {
                 : mode === 'update'
                   ? 'You opened a password recovery link. Set a new password to finish signing in.'
                   : isSupabaseEnabled
-                    ? 'Sign in to sync settings and your active run plan, and keep backups private to this device and account. You can keep using the app locally without an account.'
+                    ? 'Sign in to sync settings and your active run plan, and keep backups private to this device and account.'
                     : isCloudEnabled
                       ? 'Sign in to sync workouts and body metrics to the cloud.'
                       : 'Cloud sync is not configured. Continue locally — data stays on this device.'}
@@ -351,7 +351,8 @@ export function LoginScreen() {
             </>
           ) : null}
 
-          {mode !== 'update' && (
+          {/* Guest mode only remains for builds without any cloud backend. */}
+          {!isCloudEnabled && (
             <button
               type="button"
               onClick={continueLocal}
