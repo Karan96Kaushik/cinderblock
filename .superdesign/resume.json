@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "landing": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "90e03868-9e00-4e6d-a15b-8a164cf5f481": {
+          "title": "Landing page",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 7
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00"
+    },
+    "get-started": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "de5c3b7c-d62a-49f8-b89f-ccdabc850743",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "de5c3b7c-d62a-49f8-b89f-ccdabc850743": {
+          "title": "Get started",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 4
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00",
+      "sourceTarget": "landing",
+      "sourceDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481"
+    },
+    "install-guide": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "c734a5f7-fe85-4d60-9ec4-cbcceff03417",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "c734a5f7-fe85-4d60-9ec4-cbcceff03417": {
+          "title": "Install guide",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 2
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00",
+      "sourceTarget": "landing",
+      "sourceDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481"
+    },
+    "features": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "ee6b8e22-9d31-40d3-9121-11d62792314a",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "ee6b8e22-9d31-40d3-9121-11d62792314a": {
+          "title": "Features",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 2
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00",
+      "sourceTarget": "landing",
+      "sourceDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481"
+    },
+    "privacy": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "402b9f08-13a9-42ff-9de8-2b4bfe303782",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "402b9f08-13a9-42ff-9de8-2b4bfe303782": {
+          "title": "Privacy",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 3
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00",
+      "sourceTarget": "landing",
+      "sourceDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481"
+    },
+    "terms": {
+      "targetKind": "new-ui",
+      "projectId": "3c957613-637e-42ca-947e-5c18f4d7c4a9",
+      "activeDraftId": "df74a69b-6e24-4006-8f05-418cc5e6c76f",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "public-images-logo.jpg",
+        "8ead2596-7273-41dc-b8a9-970101a2bb80",
+        "9bf6dc2f-b06d-41dc-8507-daa85436f02c"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "public-images-logo.jpg",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/3c957613-637e-42ca-947e-5c18f4d7c4a9/brand-assets/public-images-logo.jpg/logo.jpg",
+          "sourcePath": "public/images/logo.jpg"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        ".superdesign/theme-summary.md",
+        "components/ui/button.tsx",
+        "components/home-page.tsx:565:768"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "8b5722d921392ebdfcfd0350acd2082fbad7f27a29b8b9eb8e13da610be98dc4",
+        ".superdesign/theme-summary.md": "e1e63db62a9a8d6aafa4d3c30b7bc710b70c8d337afb29b361cdf0d8fe4c4799",
+        "components/ui/button.tsx": "7cb96ee534dedef7eb138952dc02fda0cb2caf2e02f2d3c08afab7f978d58dc3",
+        "components/home-page.tsx": "5e329628e74a857706aca544b85d0ad1b9925cdc54956124b6d9f8314ce9aa50"
+      },
+      "components": [],
+      "drafts": {
+        "df74a69b-6e24-4006-8f05-418cc5e6c76f": {
+          "title": "Terms",
+          "visualDirection": "navy and mint, illustrated hero",
+          "currentVersion": 3
+        }
+      },
+      "updatedAt": "2026-12-23T20:16:30.075585+00:00",
+      "sourceTarget": "landing",
+      "sourceDraftId": "90e03868-9e00-4e6d-a15b-8a164cf5f481"
+    }
+  }
+}

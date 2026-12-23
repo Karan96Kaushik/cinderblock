@@ -36,3 +36,6 @@ certificates
 /logs/
 
 package-lock.json
+
+# Superdesign scratch files
+.superdesign/tmp/
