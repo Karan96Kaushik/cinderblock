@@ -23,9 +23,14 @@ export type ResolvedBcaParseInput =
     }
   | { ok: false; status: number; error: string }
 
+/**
+ * The file name must be plain: the storage client resolves "..", also when percent-encoded or
+ * written with backslashes, which would reach another user's folder.
+ */
 export function isUserOwnedBcaPath(userId: string, storagePath: string): boolean {
   const normalized = storagePath.replace(/^\/+/, '')
-  return normalized.startsWith(`${userId}/bca/`)
+  const prefix = `${userId}/bca/`
+  return normalized.startsWith(prefix) && /^[\w-]+(\.[\w-]+)*$/.test(normalized.slice(prefix.length))
 }
 
 /** Strip a data-URL prefix and whitespace so the model receives raw base64. */

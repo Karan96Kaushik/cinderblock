@@ -15,7 +15,8 @@ export async function lookupBarcode(barcode: string): Promise<FoodLogItem | null
       headers: { Accept: 'application/json' },
     })
     if (!response.ok) {
-      cache.set(code, null)
+      // Only 404 means "no such product"; other failures may pass.
+      if (response.status === 404) cache.set(code, null)
       return null
     }
     const payload = (await response.json()) as {
@@ -45,7 +46,7 @@ export async function lookupBarcode(barcode: string): Promise<FoodLogItem | null
     cache.set(code, item)
     return item
   } catch {
-    cache.set(code, null)
+    // Offline or a broken response: not cached, so the next scan tries again.
     return null
   }
 }

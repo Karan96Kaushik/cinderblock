@@ -99,13 +99,13 @@ export function useNutrition(day?: string) {
 
   const saveLog = useCallback(
     async (entry: FoodLogEntry) => {
-      setLogs((prev) => {
-        const next = prev.filter((p) => p.id !== entry.id)
-        next.push(entry)
-        next.sort((a, b) => b.eaten_at.localeCompare(a.eaten_at))
-        writeFoodLogsLocal(next)
-        return next.filter((e) => e.eaten_at.startsWith(selectedDay))
-      })
+      const withEntry = (list: FoodLogEntry[]) =>
+        [...list.filter((p) => p.id !== entry.id), entry].sort((a, b) =>
+          b.eaten_at.localeCompare(a.eaten_at),
+        )
+      // Store before notifying: the reload that follows reads from here. Other days stay in place.
+      writeFoodLogsLocal(withEntry(readFoodLogsLocal()))
+      setLogs((prev) => withEntry(prev).filter((e) => e.eaten_at.startsWith(selectedDay)))
       if (isAuthenticated && user?.id && isSupabaseConfigured()) {
         await insertFoodLog(user.id, entry)
       }

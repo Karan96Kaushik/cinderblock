@@ -14,6 +14,8 @@ function normalizeName(name: string): string {
 
 function scoreMatch(query: string, food: Per100gNutrients): number {
   const q = normalizeName(query)
+  // Names in other scripts normalise to nothing, which every staple would "contain".
+  if (!q) return 0
   const n = normalizeName(food.name)
   if (q === n) return 1
   if (n.includes(q) || q.includes(n)) return 0.85
@@ -76,7 +78,9 @@ export function draftToGroundedItem(draft: ParsedFoodItemDraft): FoodLogItem {
 }
 
 export function recomputeItemMacros(item: FoodLogItem, qtyG: number): FoodLogItem {
-  if (!item.food_ref) {
+  const staple = item.food_ref ? STAPLES.find((s) => s.id === item.food_ref) : undefined
+  // Manual and barcode items have no staple to recalculate from, so scale what was logged.
+  if (!staple) {
     const ratio = qtyG / Math.max(1, item.qty_g)
     return {
       ...item,
@@ -87,8 +91,6 @@ export function recomputeItemMacros(item: FoodLogItem, qtyG: number): FoodLogIte
       fat_g: round1(item.fat_g * ratio),
     }
   }
-  const staple = STAPLES.find((s) => s.id === item.food_ref)
-  if (!staple) return { ...item, qty_g: Math.round(qtyG) }
   return {
     ...item,
     name: staple.name,
