@@ -8,6 +8,7 @@ import { getRunsForDate, type RunSessionLog } from '@/lib/running'
 import { RunSessionDetails } from '@/components/running/run-session-details'
 import type { GymStore } from './gym-tracker'
 import { isDayComplete } from './gym-tracker'
+import { ProgramOverview } from './program-overview'
 import { WorkoutSessionDetails } from './workout-session-details'
 
 interface WorkoutCalendarProps {
@@ -116,12 +117,12 @@ export function WorkoutCalendar({
             onSelect={(date) => date && onSelectDate(format(date, 'yyyy-MM-dd'))}
             classNames={{
               root: 'w-full',
-              months: 'w-full',
+              months: 'relative w-full',
               month: 'w-full',
               month_caption: 'flex items-center justify-center relative h-10 mb-2',
               caption_label:
                 'font-sans text-xs font-bold tracking-widest uppercase text-foreground',
-              nav: 'absolute inset-0 flex items-center justify-between pointer-events-none',
+              nav: 'absolute inset-x-0 top-0 z-10 h-10 flex items-center justify-between pointer-events-none',
               button_previous:
                 'h-9 w-9 flex items-center justify-center rounded-md text-muted-foreground hover:text-neon-orange hover:bg-muted transition-colors pointer-events-auto',
               button_next:
@@ -269,26 +270,7 @@ export function WorkoutCalendar({
         </div>
       </div>
 
-      {/* Weekly schedule reference */}
-      <div className="px-4 mb-6">
-        <div className="bg-card/30 border border-border/50 rounded-lg p-4">
-          <h3 className="font-mono text-xs text-neon-orange uppercase tracking-wider mb-3">
-            WEEKLY SCHEDULE
-          </h3>
-          <div className="grid grid-cols-7 gap-1">
-            {Object.entries(program.schedule).map(([day, label]) => (
-              <div key={day} className="text-center">
-                <div className="font-mono text-xs text-muted-foreground uppercase">
-                  {day.replace('day', 'D')}
-                </div>
-                <div className="font-mono text-xs text-foreground mt-1 leading-tight">
-                  {(label as string).split(' + ')[0]}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <ProgramOverview store={store} runs={runs} />
     </div>
   )
 }

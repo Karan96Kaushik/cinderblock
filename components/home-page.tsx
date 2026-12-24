@@ -1,57 +1,23 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import {
-  addWeeks,
-  differenceInCalendarDays,
-  endOfWeek,
-  format,
-  parseISO,
-  startOfDay,
-  startOfWeek,
-  subDays,
-} from 'date-fns'
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUp,
-  BookOpen,
-  Calendar,
-  ChevronRight,
-  ClipboardList,
-  Dumbbell,
-  Flame,
-  Footprints,
-  Play,
-  Minus,
-  Ruler,
-  TrendingUp,
-} from 'lucide-react'
+import { format, parseISO } from 'date-fns'
+import { ChevronRight, Dumbbell, Play, Ruler } from 'lucide-react'
 import {
   getProgramWorkoutKeys,
   getScheduleHint,
-  getScheduleSectionLabel,
   getWorkoutLogLabel,
-  getWorkoutTextColorClass,
-  REST_DAY_KEY,
   type ProgramWorkoutKey,
 } from '@/lib/program'
 import { useActiveProgram } from '@/hooks/use-active-program'
 import { useLoggedProgram } from '@/hooks/use-logged-program'
-import { formatProgramVersionLabel } from '@/lib/program-version'
 import { CyberHeader } from '@/components/cyber-header'
 import { WorkoutCover } from '@/components/workout-cover'
-import {
-  getLatestMetrics,
-  type MetricEntry,
-  type MetricsStore,
-} from '@/components/metrics/metrics-tracker'
+import { getLatestMetrics } from '@/components/metrics/metrics-tracker'
 import { readGymLog } from '@/lib/sync/storage'
 import { TRAINING_LOG_EVENT } from '@/lib/sync/events'
 import {
-  formatPlanSummary,
   formatRunSummary,
   formatTimer,
   getCurrentWeekRuns,
-  getLastRun,
   hasResumableRunSession,
   PHASE_LABELS,
   PHASE_ORDER,
@@ -59,7 +25,6 @@ import {
   readRunLog,
   type RunSessionLog,
 } from '@/lib/running'
-import { RunSessionDetails } from '@/components/running/run-session-details'
 import type { DayLog, GymStore } from '@/components/gym/gym-tracker'
 import {
   getCurrentWeekEntries,
@@ -68,6 +33,13 @@ import {
   isExerciseAddressed,
 } from '@/components/gym/gym-tracker'
 import { formatDayLogSummary } from '@/components/gym/workout-session-details'
+import {
+  getBodyMetricTrend,
+  getTrainingStats,
+  getWeekRange,
+  type BodyMetricTrend,
+  type TrainingStats,
+} from '@/components/training-stats'
 import { cn } from '@/lib/utils'
 
 interface HomePageProps {
@@ -81,300 +53,8 @@ interface HomePageProps {
   onOpenAiChat?: () => void
 }
 
-function isGymSessionComplete(log: DayLog | undefined): boolean {
-  if (!log) return false
-  if (log.workoutKey === REST_DAY_KEY) return true
-  const exercises = Object.values(log.exercises)
-  return exercises.length > 0 && exercises.every((e) => isExerciseAddressed(e))
-}
-
-function dateInRange(date: string, start: Date, end: Date): boolean {
-  const day = parseISO(`${date}T12:00:00`)
-  return day >= start && day <= end
-}
-
-function getWeekRange(weekOffset: number) {
-  const anchor = addWeeks(new Date(), weekOffset)
-  return {
-    start: startOfWeek(anchor, { weekStartsOn: 1 }),
-    end: endOfWeek(anchor, { weekStartsOn: 1 }),
-  }
-}
-
-type CountStat = { total: number; thisWeek: number; lastWeek: number }
-
-function countStat(dates: string[]): CountStat {
-  const thisWeek = getWeekRange(0)
-  const lastWeek = getWeekRange(-1)
-  return {
-    total: dates.length,
-    thisWeek: dates.filter((d) => dateInRange(d, thisWeek.start, thisWeek.end)).length,
-    lastWeek: dates.filter((d) => dateInRange(d, lastWeek.start, lastWeek.end)).length,
-  }
-}
-
-function getTrainingStats(store: GymStore, runs: RunSessionLog[]) {
-  const dates = Object.keys(store)
-  return {
-    sessions: countStat(dates),
-    completed: countStat(dates.filter((date) => isGymSessionComplete(store[date]))),
-    runs: countStat(runs.map((run) => run.date)),
-  }
-}
-
-type TrainingStats = ReturnType<typeof getTrainingStats>
-
-type BodyMetricTrend = {
-  value: number
-  delta: number | null
-  referenceLabel: string | null
-}
-
-/**
- * Compares the latest reading against the most recent one at least ~a month older,
- * falling back to the oldest earlier reading when history is shorter than that.
- */
-function getBodyMetricTrend(store: MetricsStore, key: 'weight' | 'waist'): BodyMetricTrend | null {
-  const readings = store
-    .map((entry: MetricEntry) => ({ date: entry.date, value: parseFloat(entry[key] ?? '') }))
-    .filter((r) => Number.isFinite(r.value))
-    .sort((a, b) => b.date.localeCompare(a.date))
-
-  const latest = readings[0]
-  if (!latest) return null
-
-  const latestDay = parseISO(`${latest.date}T12:00:00`)
-  const earlier = readings.slice(1)
-  const reference =
-    earlier.find((r) => differenceInCalendarDays(latestDay, parseISO(`${r.date}T12:00:00`)) >= 28) ??
-    earlier[earlier.length - 1]
-
-  if (!reference) return { value: latest.value, delta: null, referenceLabel: null }
-
-  return {
-    value: latest.value,
-    delta: latest.value - reference.value,
-    referenceLabel: `vs ${format(parseISO(`${reference.date}T12:00:00`), 'MMM d')}`,
-  }
-}
-
 function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
-}
-
-function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`
-}
-
-type TrendDirection = 'up' | 'down' | 'flat'
-
-function TrendIndicator({
-  direction,
-  text,
-  tone = 'semantic',
-  title,
-}: {
-  direction: TrendDirection
-  text: string
-  /** Body metrics use neutral tone because "up" isn't inherently good or bad. */
-  tone?: 'semantic' | 'neutral'
-  title?: string
-}) {
-  const Icon = direction === 'up' ? ArrowUp : direction === 'down' ? ArrowDown : Minus
-  const colorClass =
-    tone === 'neutral' || direction === 'flat'
-      ? 'text-muted-foreground'
-      : direction === 'up'
-        ? 'trend-up'
-        : 'trend-down'
-
-  return (
-    <div
-      className={cn('flex items-center justify-center gap-1 font-mono text-[10px] mt-2', colorClass)}
-      title={title}
-    >
-      <Icon className="w-3 h-3 shrink-0" aria-hidden />
-      <span>{text}</span>
-    </div>
-  )
-}
-
-function compareDirection(current: number, previous: number): TrendDirection {
-  if (current > previous) return 'up'
-  if (current < previous) return 'down'
-  return 'flat'
-}
-
-function CountStatCard({
-  label,
-  stat,
-  valueClassName,
-}: {
-  label: string
-  stat: CountStat
-  valueClassName: string
-}) {
-  return (
-    <div className="home-surface border border-border rounded-lg p-4 text-center">
-      <div className={cn('font-sans text-2xl font-bold', valueClassName)}>{stat.total}</div>
-      <div className="font-mono text-xs text-muted-foreground mt-1">{label}</div>
-      <TrendIndicator
-        direction={compareDirection(stat.thisWeek, stat.lastWeek)}
-        text={`${stat.thisWeek} this wk · ${stat.lastWeek} last`}
-        title={`${stat.thisWeek} this week vs ${stat.lastWeek} last week`}
-      />
-    </div>
-  )
-}
-
-function BodyStatCard({ label, unit, trend }: { label: string; unit: string; trend: BodyMetricTrend }) {
-  return (
-    <div className="home-surface border border-border rounded-lg p-4 text-center">
-      <div className="font-sans text-2xl font-bold text-foreground">
-        {formatNumber(trend.value)}
-        <span className="text-sm font-normal text-muted-foreground ml-1">{unit}</span>
-      </div>
-      <div className="font-mono text-xs text-muted-foreground mt-1">{label}</div>
-      {trend.delta !== null && trend.referenceLabel ? (
-        <TrendIndicator
-          tone="neutral"
-          direction={trend.delta > 0 ? 'up' : trend.delta < 0 ? 'down' : 'flat'}
-          text={`${Math.abs(trend.delta).toFixed(1)} ${unit} ${trend.referenceLabel}`}
-        />
-      ) : (
-        <div className="font-mono text-[10px] text-muted-foreground/70 mt-2">First entry</div>
-      )}
-    </div>
-  )
-}
-
-type GoalProgress = {
-  metricLabel: string
-  valueLabel: string
-  ratio?: number
-  trend?: { direction: TrendDirection; text: string }
-}
-
-function getPlannedPerWeek(schedule: Record<string, string>, matcher: (label: string) => boolean) {
-  return Object.values(schedule).filter((label) => matcher(String(label))).length
-}
-
-function getGoalProgress(
-  goal: string,
-  context: {
-    schedule: Record<string, string>
-    stats: TrainingStats
-    workoutsThisWeek: number
-    completedLast4Weeks: number
-    weight: BodyMetricTrend | null
-    waist: BodyMetricTrend | null
-  },
-): GoalProgress {
-  const text = goal.toLowerCase()
-  const plannedGym = Math.max(
-    1,
-    getPlannedPerWeek(context.schedule, (label) => !/^\s*rest\b/i.test(label)),
-  )
-
-  if (/\b(run|running|cardio|endurance|aerobic)\b/.test(text)) {
-    const explicit = text.match(/(\d+)\s*x/)
-    const plannedRuns =
-      (explicit ? parseInt(explicit[1]!, 10) : 0) ||
-      getPlannedPerWeek(context.schedule, (label) => /\brun\b/i.test(label)) ||
-      3
-    const done = context.stats.runs.thisWeek
-    return {
-      metricLabel: 'Runs this week',
-      valueLabel: `${done}/${plannedRuns}`,
-      ratio: done / plannedRuns,
-    }
-  }
-
-  if (/\b(fat|weight|lean|cut|waist)\b/.test(text)) {
-    const body = context.waist?.delta != null ? { trend: context.waist, unit: 'cm', name: 'Waist' } :
-      context.weight?.delta != null ? { trend: context.weight, unit: 'kg', name: 'Weight' } : null
-    if (!body) {
-      return { metricLabel: 'Waist / weight trend', valueLabel: 'Log metrics to track' }
-    }
-    const delta = body.trend.delta!
-    return {
-      metricLabel: `${body.name} trend`,
-      valueLabel: `${Math.abs(delta).toFixed(1)} ${body.unit}`,
-      trend: {
-        direction: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat',
-        text: body.trend.referenceLabel ?? '',
-      },
-    }
-  }
-
-  if (/\b(strength|strong|stronger|power)\b/.test(text)) {
-    const target = plannedGym * 4
-    return {
-      metricLabel: 'Completed sessions · last 4 wks',
-      valueLabel: `${context.completedLast4Weeks}/${target}`,
-      ratio: context.completedLast4Weeks / target,
-    }
-  }
-
-  const done = context.workoutsThisWeek
-  return {
-    metricLabel: 'Workouts completed this week',
-    valueLabel: `${done}/${plannedGym}`,
-    ratio: done / plannedGym,
-  }
-}
-
-function GoalCard({ index, goal, progress }: { index: number; goal: string; progress: GoalProgress }) {
-  const percent = progress.ratio !== undefined ? Math.round(Math.min(progress.ratio, 1) * 100) : null
-
-  return (
-    <div className="home-surface border border-border rounded-lg p-4">
-      <div className="flex items-start gap-3">
-        <span className="font-mono text-xs text-neon-orange shrink-0 pt-0.5">
-          {String(index + 1).padStart(2, '0')}
-        </span>
-        <span className="font-sans text-sm text-foreground flex-1 min-w-0">{goal}</span>
-      </div>
-      <div className="mt-3 pl-7">
-        <div className="flex items-baseline justify-between gap-2 font-mono text-[11px]">
-          <span className="text-muted-foreground">{progress.metricLabel}</span>
-          <span className="text-foreground shrink-0 flex items-center gap-1">
-            {progress.trend && (
-              progress.trend.direction === 'up' ? (
-                <ArrowUp className="w-3 h-3" aria-hidden />
-              ) : progress.trend.direction === 'down' ? (
-                <ArrowDown className="w-3 h-3" aria-hidden />
-              ) : (
-                <Minus className="w-3 h-3" aria-hidden />
-              )
-            )}
-            {progress.valueLabel}
-            {progress.trend?.text && (
-              <span className="text-muted-foreground">{progress.trend.text}</span>
-            )}
-          </span>
-        </div>
-        {percent !== null && (
-          <div
-            className="mt-2 h-1.5 rounded-full bg-muted overflow-hidden"
-            role="progressbar"
-            aria-label={`${goal}: ${progress.metricLabel}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-          >
-            <div
-              className={cn(
-                'h-full rounded-full transition-[width] duration-500',
-                percent >= 100 ? 'bg-[oklch(0.72_0.18_150)]' : 'bg-neon-orange',
-              )}
-              style={{ width: `${percent}%` }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  )
 }
 
 const WEEK_STATUS_STYLES = {
@@ -518,44 +198,16 @@ export function HomePage({
     }
   }, [])
 
-  const todayLabel = format(new Date(), 'EEEE, MMMM d')
-  const scheduleEntries = Object.entries(program.schedule)
 
   const incompleteWorkout = getIncompleteWorkoutEntry(store)
   const { program: incompleteWorkoutProgram } = useLoggedProgram(incompleteWorkout?.log)
-  const lastRun = getLastRun(runs)
   const weekActivities = getCurrentWeekActivities(store, runs)
   const { start: weekStart, end: weekEnd } = getWeekRange(0)
   const weekLabel = `${format(weekStart, 'MMM d')} – ${format(weekEnd, 'MMM d')}`
   const weekGymCompleted = weekActivities.filter(
     (a) => a.kind === 'gym' && getDayStatus(a.log) === 'complete',
   ).length
-  const weekRest = weekActivities.filter(
-    (a) => a.kind === 'gym' && getDayStatus(a.log) === 'rest',
-  ).length
   const weekRuns = weekActivities.filter((a) => a.kind === 'run').length
-  const hasStats =
-    stats.sessions.total > 0 ||
-    stats.completed.total > 0 ||
-    stats.runs.total > 0 ||
-    weightTrend ||
-    waistTrend
-
-  const fourWeekStart = startOfDay(subDays(new Date(), 27))
-  const completedLast4Weeks = Object.keys(store).filter(
-    (date) =>
-      getDayStatus(store[date]) === 'complete' &&
-      parseISO(`${date}T12:00:00`) >= fourWeekStart,
-  ).length
-  const goalContext = {
-    schedule: program.schedule as Record<string, string>,
-    stats,
-    workoutsThisWeek: weekGymCompleted,
-    completedLast4Weeks,
-    weight: weightTrend,
-    waist: waistTrend,
-  }
-
   const weekday = ((new Date().getDay() + 6) % 7) + 1
   const todayPlan = String((program.schedule as Record<string, string>)[`day${weekday}`] ?? '')
   const plannedDays = Object.values(program.schedule as Record<string, string>).filter(
@@ -563,6 +215,72 @@ export function HomePage({
   ).length
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const todayStatus = getDayStatus(store[today])
+  const todayLabel = todayPlan.toLowerCase()
+  // Longest name first, so "Push B" is not taken for "Push".
+  const todayKey = getProgramWorkoutKeys()
+    .filter((key: ProgramWorkoutKey) => todayLabel.includes(program.workouts[key].name.toLowerCase()))
+    .sort((a, b) => program.workouts[b].name.length - program.workouts[a].name.length)[0]
+  const todayIsRest = todayStatus === 'rest' || !todayPlan || /^\s*rest\b/i.test(todayPlan)
+  const todayIsRunOnly = !incompleteWorkout && !todayIsRest && !todayKey && /\brun/i.test(todayPlan)
+
+  const todayCard: TodayCardProps = (() => {
+    if (incompleteWorkout) {
+      const { date, log } = incompleteWorkout
+      const title = getWorkoutLogLabel(log, incompleteWorkoutProgram)
+      const exercises = Object.values(log.exercises)
+      const older = date !== today
+      return {
+        eyebrow: older ? `Unfinished · ${format(parseISO(`${date}T12:00:00`), 'EEE, MMM d')}` : 'In progress',
+        title,
+        detail: `${exercises.filter(isExerciseAddressed).length} of ${exercises.length} exercises done`,
+        cover: { name: title, workoutKey: log.workoutKey in program.workouts ? log.workoutKey : undefined },
+        action: 'Continue workout',
+        starts: true,
+        onAction: () => onContinueWorkout(date),
+        // An old unfinished session should not stand in the way of today's.
+        secondary: older
+          ? { label: todayIsRest ? 'Choose another workout' : "Start today's workout", onClick: () => onContinueWorkout(today) } : undefined,
+      }
+    }
+    if (todayStatus === 'complete') {
+      const title = getWorkoutLogLabel(store[today]!, program)
+      const { workoutKey } = store[today]!
+      return {
+        eyebrow: 'Done for today',
+        title,
+        detail: 'Nice work. Rest up for the next one.',
+        cover: { name: title, workoutKey: workoutKey in program.workouts ? workoutKey : undefined },
+        action: 'View session',
+        onAction: () => onContinueWorkout(today),
+      }
+    }
+    if (todayIsRest) {
+      return {
+        eyebrow: "Today's plan",
+        title: todayStatus === 'rest' || !todayPlan ? 'Rest day' : todayPlan,
+        detail: 'Recover today, or train if you feel fresh.',
+        action: 'Choose a workout',
+        onAction: () => onContinueWorkout(today),
+      }
+    }
+    if (todayIsRunOnly) {
+      return { eyebrow: "Today's plan", title: todayPlan, action: 'Start run', starts: true, onAction: onStartRunning }
+    }
+    const count = todayKey ? program.workouts[todayKey].exercises.length : 0
+    return {
+      eyebrow: "Today's plan",
+      title: todayPlan,
+      detail: count ? `${count} exercises` : undefined,
+      cover: { name: todayPlan, workoutKey: todayKey },
+      action: 'Start workout',
+      starts: true,
+      // With nothing logged for today, this opens the workout picker.
+      onAction: () => onContinueWorkout(today),
+    }
+  })()
 
   return (
     <div className="min-h-screen bg-background relative">
@@ -581,26 +299,8 @@ export function HomePage({
             <h1 className="text-xl font-bold text-foreground">{program.name}</h1>
           </div>
 
-          <div className="relative overflow-hidden rounded-[1.75rem] min-h-56">
-            <img src="/images/home_hero.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" />
-            <div className="relative flex flex-col justify-end min-h-56 p-5">
-              <p className="text-3xl font-bold text-white leading-tight">Small steps.</p>
-              <p className="text-3xl font-bold text-primary leading-tight">Big results.</p>
-              <p className="text-sm text-white/90 mt-2">{todayPlan || 'Show up. Log the work.'}</p>
-            </div>
-          </div>
+          <TodayCard {...todayCard} />
 
-          {incompleteWorkout && (
-            <button
-              type="button"
-              onClick={() => onContinueWorkout(incompleteWorkout.date)}
-              className="w-full text-left rounded-2xl bg-primary/15 px-4 py-3"
-            >
-              <p className="font-semibold">Continue {getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram)}</p>
-              <p className="text-sm text-primary">Unfinished · {format(parseISO(`${incompleteWorkout.date}T12:00:00`), 'EEE, MMM d')}</p>
-            </button>
-          )}
           {activeRun && (
             <button type="button" onClick={onContinueRun} className="w-full text-left rounded-2xl bg-neon-yellow/15 px-4 py-3">
               <p className="font-semibold">Run · {PHASE_LABELS[PHASE_ORDER[activeRun.phaseIndex] ?? 'warmup']}</p>
@@ -609,31 +309,11 @@ export function HomePage({
               </p>
             </button>
           )}
-
-          {!/rest/i.test(todayPlan) && todayPlan && (
-            <div className="rounded-[1.4rem] border border-border/60 bg-card p-3">
-              <WorkoutCover name={todayPlan} alt={todayPlan} />
-            </div>
-          )}
-
-          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 flex items-center gap-3">
-            <div className="flex-1 min-w-0">
-              <p className="text-xs text-muted-foreground">Today's plan</p>
-              <p className="text-xl font-bold">{incompleteWorkout ? getWorkoutLogLabel(incompleteWorkout.log, incompleteWorkoutProgram) : todayPlan || 'Open training'}</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Start"
-              onClick={() => {
-                if (incompleteWorkout) onContinueWorkout(incompleteWorkout.date)
-                else if (activeRun) onContinueRun()
-                else onStartTraining()
-              }}
-              className="w-14 h-14 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0"
-            >
-              <Play className="w-7 h-7" />
+          {!activeRun && !todayIsRunOnly && (
+            <button type="button" onClick={onStartRunning} className="w-full min-h-12 rounded-full border border-primary/40 text-primary font-semibold">
+              Start a run
             </button>
-          </div>
+          )}
 
           <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 flex items-center gap-4">
             <WeekRing done={weekGymCompleted} planned={Math.max(plannedDays, weekGymCompleted, 1)} />
@@ -645,8 +325,6 @@ export function HomePage({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <MetricTile icon={<Flame className="w-4 h-4 text-primary" />} value={String(stats.sessions.thisWeek)} label="Sessions this week" />
-            <MetricTile icon={<Footprints className="w-4 h-4 text-primary" />} value={String(stats.runs.thisWeek)} label="Runs this week" />
             <MetricTile icon={<Dumbbell className="w-4 h-4 text-primary" />} value={String(stats.completed.total)} label="Workouts finished" />
             <MetricTile icon={<Ruler className="w-4 h-4 text-primary" />} value={weightTrend ? `${formatNumber(weightTrend.value)} kg` : '—'} label={waistTrend ? `Waist ${formatNumber(waistTrend.value)} cm` : 'Latest weight'} />
           </div>
@@ -680,7 +358,7 @@ export function HomePage({
                   onClick={() => onExploreWorkout(key)}
                   className="rounded-[1.4rem] border border-border/60 bg-card p-3 text-left space-y-2"
                 >
-                  <WorkoutCover name={workout.name} />
+                  <WorkoutCover name={workout.name} workoutKey={key} />
                   <div className="font-semibold">{workout.name}</div>
                   <div className="text-xs text-muted-foreground line-clamp-2">{getScheduleHint(key)}</div>
                   <div className="text-xs">{workout.exercises.length} exercises</div>
@@ -691,39 +369,60 @@ export function HomePage({
           <button type="button" onClick={() => onExploreWorkout()} className="w-full min-h-12 rounded-full border border-primary/40 text-primary font-semibold">
             Browse all workouts
           </button>
-          {!activeRun && !incompleteWorkout && (
-            <button type="button" onClick={onStartRunning} className="w-full min-h-12 rounded-full border border-primary/40 text-primary font-semibold">
-              Start a run
-            </button>
-          )}
-
-          <h2 className="text-lg font-bold">Goals</h2>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {program.goal.map((goal, index) => (
-              <GoalCard key={goal} index={index} goal={goal} progress={getGoalProgress(goal, goalContext)} />
-            ))}
-          </div>
-
-          <h2 className="text-lg font-bold">Weekly schedule</h2>
-          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 space-y-2">
-            <p className="text-sm text-primary">{getScheduleSectionLabel()}</p>
-            {scheduleEntries.map(([day, label]) => (
-              <div key={day} className={cn('flex gap-3 rounded-xl px-2 py-2', day === `day${weekday}` && 'bg-primary/10')}>
-                <span className="text-sm text-muted-foreground w-14">{day.replace('day', 'Day ')}</span>
-                <span className="text-sm">{label as string}</span>
-              </div>
-            ))}
-          </div>
-
-          <h2 className="text-lg font-bold">Progression</h2>
-          <div className="rounded-[1.4rem] border border-border/60 bg-card p-4">
-            <p className="font-semibold">{program.progression.method}</p>
-            <p className="text-sm text-muted-foreground mt-2">Hit the top of the rep range on every set, then add the smallest weight you can.</p>
-            <p className="text-sm text-primary mt-2">{program.progression.example.exercise} — {program.progression.example.nextStep}</p>
-          </div>
         </section>
       </main>
     </div>
+  )
+}
+
+type TodayCardProps = {
+  eyebrow: string
+  title: string
+  detail?: string
+  /** Workout artwork. Left out for rest and run days, which use the mountain photo. */
+  cover?: { name: string; workoutKey?: string }
+  action: string
+  /** Shows the play icon, for actions that begin or resume training. */
+  starts?: boolean
+  onAction: () => void
+  secondary?: { label: string; onClick: () => void }
+}
+
+/** What to do today, with the one button that starts it. Text sits on a dark photo in every theme. */
+function TodayCard({ eyebrow, title, detail, cover, action, starts, onAction, secondary }: TodayCardProps) {
+  return (
+    <section aria-label="Today" className="relative overflow-hidden rounded-[1.75rem] bg-black">
+      <div aria-hidden className="absolute inset-0 [&>img]:h-full [&>img]:w-full [&>img]:aspect-auto [&>img]:rounded-none [&>img]:object-cover [&>img]:object-[50%_25%]">
+        {cover ? (
+          <WorkoutCover name={cover.name} workoutKey={cover.workoutKey} alt="" />
+        ) : (
+          <img src="/images/home_hero.jpg" alt="" />
+        )}
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/10" />
+      <div className="relative flex min-h-80 flex-col justify-end p-5">
+        <p className="text-sm text-white/90">{eyebrow}</p>
+        <h2 className="text-3xl font-bold leading-tight text-white">{title}</h2>
+        {detail && <p className="mt-1 text-sm text-white/90">{detail}</p>}
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-lg font-bold text-primary-foreground"
+        >
+          {starts && <Play className="h-5 w-5" aria-hidden />}
+          {action}
+        </button>
+        {secondary && (
+          <button
+            type="button"
+            onClick={secondary.onClick}
+            className="mt-2 min-h-11 w-full rounded-full border border-white/40 font-semibold text-white"
+          >
+            {secondary.label}
+          </button>
+        )}
+      </div>
+    </section>
   )
 }
 

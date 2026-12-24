@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react'
+import { format } from 'date-fns'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronRight,
@@ -60,11 +61,10 @@ export function CyberHeader({
     }
   }, [open, close])
 
-  const handleAnchor = (href: string) => {
+  /** These sections live on Train. The date is included because /gym redirects and would drop the hash. */
+  const openProgramSection = (id: 'program' | 'schedule' | 'progression') => {
     close()
-    requestAnimationFrame(() => {
-      document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
+    navigate(`${paths.gym({ date: format(new Date(), 'yyyy-MM-dd') })}#${id}`)
   }
 
   const handleAction = (onClick?: () => void) => {
@@ -183,27 +183,27 @@ export function CyberHeader({
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
-                  <NavGroup title="On this page">
+                  <NavGroup title="Your program">
                     <DrawerLink
-                      label="Program"
-                      description="Goals & structure"
+                      label="Goals"
+                      description="Targets & progress"
                       visible={open}
                       delay={0}
-                      onClick={() => handleAnchor('#program')}
+                      onClick={() => openProgramSection('program')}
                     />
                     <DrawerLink
                       label="Schedule"
                       description="Weekly split"
                       visible={open}
                       delay={60}
-                      onClick={() => handleAnchor('#schedule')}
+                      onClick={() => openProgramSection('schedule')}
                     />
                     <DrawerLink
                       label="Progression"
                       description="Load & rep rules"
                       visible={open}
                       delay={120}
-                      onClick={() => handleAnchor('#progression')}
+                      onClick={() => openProgramSection('progression')}
                     />
                   </NavGroup>
 
