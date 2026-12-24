@@ -177,6 +177,7 @@ export function BcaUploadPanel() {
 
       <BcaUploadCard
         canUse={canUseBca}
+        signedIn={isAuthenticated}
         busy={busy}
         step={pipeline.step}
         error={error}
@@ -225,12 +226,14 @@ export function BcaUploadPanel() {
 
 function BcaUploadCard({
   canUse,
+  signedIn,
   busy,
   step,
   error,
   onPick,
 }: {
   canUse: boolean
+  signedIn: boolean
   busy: boolean
   step: PipelineState['step']
   error: string | null
@@ -245,7 +248,9 @@ function BcaUploadCard({
 
       {!canUse && (
         <p className="font-mono text-xs text-neon-orange mb-3">
-          Sign in, apply migration 006, run Amplify sandbox (aiParseBcaUrl), then try again.
+          {signedIn
+            ? 'Scan upload is unavailable right now. You can still log measurements below.'
+            : 'Sign in to upload a scan. You can still log measurements below.'}
         </p>
       )}
 

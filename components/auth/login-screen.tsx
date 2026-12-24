@@ -176,7 +176,7 @@ export function LoginScreen() {
             <Cloud className="w-5 h-5 text-neon-orange shrink-0 mt-0.5" />
             <p className="font-mono text-xs text-muted-foreground leading-relaxed">
               {mode === 'forgot'
-                ? 'Enter your account email and we will send a reset link via Supabase Auth.'
+                ? 'Enter your account email and we will send you a reset link.'
                 : mode === 'update'
                   ? 'You opened a password recovery link. Set a new password to finish signing in.'
                   : isSupabaseEnabled

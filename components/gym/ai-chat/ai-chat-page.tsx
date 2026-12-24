@@ -247,8 +247,7 @@ export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
             <img src="/images/coach.jpg" alt="Coach" className="w-12 h-12 rounded-full object-cover mb-3" />
             <h1 className="font-sans text-xl font-bold text-foreground mb-2">{title}</h1>
             <p className="font-mono text-xs text-muted-foreground leading-relaxed mb-5">
-              AI workout chat requires a signed-in Supabase account so your plans can sync
-              securely.
+              Sign in to chat with your coach and keep your plan in sync.
             </p>
             <button
               type="button"
@@ -302,8 +301,7 @@ export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
         <div className="max-w-2xl mx-auto px-4 py-4 space-y-3">
           {!chat.configured && (
             <div className="rounded-lg border border-neon-yellow/40 bg-neon-yellow/5 px-3 py-2 font-mono text-xs text-neon-yellow">
-              Deploy Amplify (`npx ampx sandbox`) and set the Google Vertex secret to enable AI
-              chat.
+              The coach is unavailable right now. Please try again later.
             </div>
           )}
 

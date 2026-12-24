@@ -11,6 +11,16 @@ import { useRestTimer } from '@/hooks/use-rest-timer'
 import { useSettings } from '@/hooks/use-settings'
 import { ExerciseStopwatch, RestTimerBar } from './exercise-stopwatch'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Carousel,
   CarouselContent,
   CarouselItem,
@@ -19,7 +29,7 @@ import {
 import { getProgramWorkout, isProgramWorkoutKey, program, type ProgramWorkoutKey } from '@/lib/program'
 import type { ExerciseVideoStore } from '@/lib/exercise-videos'
 import type { DayLog, GymStore, SetLog } from './gym-tracker'
-import { getLastExerciseRecord, isExerciseAddressed } from './gym-tracker'
+import { getLastExerciseRecord, hasSetLogData, isExerciseAddressed } from './gym-tracker'
 import { ExerciseStep } from './exercise-step'
 
 interface WorkoutFlowProps {
@@ -71,6 +81,9 @@ export function WorkoutFlow({
     )
     return firstPending === -1 ? 0 : firstPending
   })
+
+  /** Step waiting for the user to confirm finishing it with no sets logged. */
+  const [emptyDoneStep, setEmptyDoneStep] = useState<number | null>(null)
 
   // Options must stay referentially stable. A new object each render makes Embla
   // reInit and can leave the header on a different exercise than the slide.
@@ -283,11 +296,22 @@ export function WorkoutFlow({
     goToStep(nextPending !== -1 ? nextPending : anyPending !== -1 ? anyPending : fromStep)
   }
 
-  const handleMarkDoneAt = (stepIndex: number) => {
+  const completeStep = (stepIndex: number) => {
     const exercise = exercises[stepIndex]
     if (!exercise) return
     updateExerciseLog(exercise.name, { completed: true, skipped: false })
     advanceToNextPending(stepIndex)
+  }
+
+  const handleMarkDoneAt = (stepIndex: number) => {
+    const exercise = exercises[stepIndex]
+    if (!exercise) return
+    // Any entry counts: bodyweight exercises are often logged with reps only.
+    if (!dayLog.exercises[exercise.name]?.sets.some(hasSetLogData)) {
+      setEmptyDoneStep(stepIndex)
+      return
+    }
+    completeStep(stepIndex)
   }
 
   const handleSkipAt = (stepIndex: number) => {
@@ -637,6 +661,34 @@ export function WorkoutFlow({
           </button>
         </div>
       </div>
+
+      <AlertDialog
+        open={emptyDoneStep !== null}
+        onOpenChange={(open) => {
+          if (!open) setEmptyDoneStep(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>No sets logged</AlertDialogTitle>
+            <AlertDialogDescription>
+              {emptyDoneStep !== null && exercises[emptyDoneStep]?.name} has no weight, reps or
+              time entered. Mark it done anyway?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">Keep logging</AlertDialogCancel>
+            <AlertDialogAction
+              className="min-h-11"
+              onClick={() => {
+                if (emptyDoneStep !== null) completeStep(emptyDoneStep)
+              }}
+            >
+              Mark done
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

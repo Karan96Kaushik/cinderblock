@@ -32,7 +32,7 @@ export function AuthPanel({ onNavigate }: AuthPanelProps = {}) {
     return (
       <div
         className="hidden sm:flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground border border-border px-2 py-1 rounded"
-        title="Set VITE_SUPABASE_URL / VITE_API_URL to enable cloud sync"
+        title="Cloud sync is off. Your data stays on this device."
       >
         <CloudOff className="w-3 h-3" />
         LOCAL ONLY
