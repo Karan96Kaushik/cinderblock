@@ -13,7 +13,7 @@ import { describeWeek } from '../lib/ai-chat/coach-summary'
 import { programToCoachContext } from '../lib/ai-chat/program-context'
 import { buildStarterPlan } from '../lib/onboarding/starter-plan'
 import { buildProfileCoachContext, type TrainingProfile } from '../lib/profile/training-profile'
-import { createVertexClient } from '../lib/vertex/client'
+import { describeCost, MeteredVertexClient, summariseCosts } from '../lib/vertex/cost'
 
 if (!process.env.GOOGLE_VERTEX_SERVICE_ACCOUNT && existsSync('google-service-account.json')) {
   process.env.GOOGLE_VERTEX_SERVICE_ACCOUNT = readFileSync('google-service-account.json', 'utf8')
@@ -90,10 +90,11 @@ scenarios.push(
 
 const { program } = buildStarterPlan(() => 0)
 const programJson = programToCoachContext(program)
-const client = createVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined })
+const clients = scenarios.map(() => new MeteredVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined }))
 
 const results = await Promise.all(
-  scenarios.map(async ({ message, expect, ok }) => {
+  scenarios.map(async ({ message, expect, ok }, i) => {
+    const client = clients[i]
     try {
       const { reply } = await requestCoachReply({
         client,
@@ -111,15 +112,16 @@ const results = await Promise.all(
       })
       const pass = ok(reply)
       console.log(
-        `${pass ? 'PASS' : 'FAIL'} ${expect}\n  > ${message}\n  say: ${reply.say}\n  profileUpdate: ${JSON.stringify(reply.profileUpdate ?? null)}  changes: ${reply.changes.length}`,
+        `${pass ? 'PASS' : 'FAIL'} ${expect}\n  > ${message}\n  say: ${reply.say}\n  profileUpdate: ${JSON.stringify(reply.profileUpdate ?? null)}  changes: ${reply.changes.length}\n  ${describeCost(client)}`,
       )
       return pass
     } catch (err) {
-      console.log(`FAIL ${expect}\n  > ${message}\n  ${err instanceof Error ? err.message : err}`)
+      console.log(`FAIL ${expect}\n  > ${message}\n  ${err instanceof Error ? err.message : err}\n  ${describeCost(client)}`)
       return false
     }
   }),
 )
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} passed`)
+console.log(summariseCosts(clients))
 if (passed < results.length) process.exitCode = 1

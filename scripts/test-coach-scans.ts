@@ -8,7 +8,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createVertexClient } from '../lib/vertex/client'
+import { describeCost, MeteredVertexClient, summariseCosts } from '../lib/vertex/cost'
 import { buildScanCoachContext, type CoachScanInput } from '../lib/bca/coach-context'
 import { scanProgressMessage } from '../lib/ai-chat/starters'
 import { describeWeek } from '../lib/ai-chat/coach-summary'
@@ -156,13 +156,14 @@ const scenarios: Scenario[] = [
 ]
 
 async function run() {
-  const client = createVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined })
+  const clients = scenarios.map(() => new MeteredVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined }))
   const program = buildStarterPlan(() => 0).program
   const programJson = programToCoachContext(program)
   const actualWeek = describeWeek(readProgram(programJson)!)
 
   const results = await Promise.all(
-    scenarios.map(async (s) => {
+    scenarios.map(async (s, i) => {
+      const client = clients[i]
       const started = Date.now()
       try {
         const userPayload = buildCoachContext({
@@ -183,22 +184,24 @@ async function run() {
         })
         const text = [reply.say, reply.detail ?? '', reply.concern ?? ''].join('\n')
         const checks = [...s.checks, plainText].map((c) => ({ name: c.name, pass: c.ok(text, reply.changes.length) }))
-        return { name: s.name, ms: Date.now() - started, intent: reply.intent, outcome, changes: reply.changes.length, say: reply.say, detail: reply.detail ?? '', checks }
+        return { name: s.name, ms: Date.now() - started, intent: reply.intent, outcome, changes: reply.changes.length, say: reply.say, detail: reply.detail ?? '', cost: describeCost(client), checks }
       } catch (err) {
-        return { name: s.name, ms: Date.now() - started, error: err instanceof Error ? err.message : String(err), checks: [] as Array<{ name: string; pass: boolean }> }
+        return { name: s.name, ms: Date.now() - started, error: err instanceof Error ? err.message : String(err), cost: describeCost(client), checks: [] as Array<{ name: string; pass: boolean }> }
       }
     }),
   )
 
+  const costSummary = summariseCosts(clients)
   mkdirSync('logs', { recursive: true })
   const file = join('logs', `coach-scans-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
-  writeFileSync(file, JSON.stringify({ scenarios: scenarios.map((s) => ({ name: s.name, scanContext: s.scanContext, message: s.message })), results }, null, 2))
+  writeFileSync(file, JSON.stringify({ scenarios: scenarios.map((s) => ({ name: s.name, scanContext: s.scanContext, message: s.message })), results, costSummary }, null, 2))
 
   let failed = 0
   for (const r of results) {
     const bad = 'error' in r || r.checks.some((c) => !c.pass)
     if (bad) failed++
     console.log(`\n${bad ? 'FAIL' : 'PASS'}  ${r.name}  (${(r.ms / 1000).toFixed(1)}s)`)
+    console.log(`  ${r.cost}`)
     if ('error' in r) {
       console.log(`  error: ${r.error}`)
       continue
@@ -209,6 +212,7 @@ async function run() {
     if (r.detail) console.log(`  detail: ${r.detail.replace(/\n+/g, ' ')}`)
   }
   console.log(`\n${results.length - failed}/${results.length} scenarios passed. Full log: ${file}`)
+  console.log(costSummary)
   process.exitCode = failed ? 1 : 0
 }
 

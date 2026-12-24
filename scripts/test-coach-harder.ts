@@ -16,7 +16,7 @@ import { defaultAnswers } from '../lib/onboarding/questions'
 import type { OnboardingAnswers } from '../lib/onboarding/types'
 import { buildProfileCoachContext, EMPTY_PROFILE, profileFromOnboarding } from '../lib/profile/training-profile'
 import type { ProgramDocument } from '../lib/program-json'
-import { createVertexClient } from '../lib/vertex/client'
+import { describeCost, MeteredVertexClient, summariseCosts } from '../lib/vertex/cost'
 
 if (!process.env.GOOGLE_VERTEX_SERVICE_ACCOUNT && existsSync('google-service-account.json')) {
   process.env.GOOGLE_VERTEX_SERVICE_ACCOUNT = readFileSync('google-service-account.json', 'utf8')
@@ -91,9 +91,10 @@ const cases: Array<{ name: string; message: string; answers: Partial<OnboardingA
   },
 ]
 
-const client = createVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined })
+const clients = cases.map(() => new MeteredVertexClient({ model: process.env.GOOGLE_VERTEX_MODEL?.trim() || undefined }))
 const results = await Promise.all(
-  cases.map(async ({ name, message, answers: partial, checks }) => {
+  cases.map(async ({ name, message, answers: partial, checks }, i) => {
+    const client = clients[i]
     const answers = defaultAnswers(partial)
     const program = buildProgramFromOnboarding(answers)
     const programJson = programToCoachContext(program)
@@ -122,15 +123,16 @@ const results = await Promise.all(
         return `  ${e.op} [${e.workout}] ${e.exercise ?? `${e.from} -> ${e.to}`} ${old ? `${old.sets}x${old.reps ?? old.duration} => ` : ''}${now}`
       })
       console.log(
-        `${problems.length ? `FAIL (${problems.join('; ')})` : 'PASS'} ${name}: "${message}"${retried ? ' (retried)' : ''}\n${lines.join('\n')}\n  why: ${reply.detail}`,
+        `${problems.length ? `FAIL (${problems.join('; ')})` : 'PASS'} ${name}: "${message}"${retried ? ' (retried)' : ''}\n${lines.join('\n')}\n  why: ${reply.detail}\n  ${describeCost(client)}`,
       )
       return problems.length === 0
     } catch (err) {
-      console.log(`FAIL ${name}: ${err instanceof Error ? err.message : err}`)
+      console.log(`FAIL ${name}: ${err instanceof Error ? err.message : err}\n  ${describeCost(client)}`)
       return false
     }
   }),
 )
 const passed = results.filter(Boolean).length
 console.log(`\n${passed}/${results.length} passed`)
+console.log(summariseCosts(clients))
 if (passed < results.length) process.exitCode = 1

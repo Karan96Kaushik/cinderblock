@@ -22,6 +22,7 @@ import {
   toProgramDocumentPatch,
   type CerebrasProgramGeneration,
 } from '../lib/cerebras'
+import { MeteredVertexClient, summariseCosts } from '../lib/vertex/cost'
 import { ProgramJsonManager } from '../lib/program-json'
 
 const PROMPT = `Design a 3-day full-body strength program for an intermediate lifter
@@ -77,12 +78,14 @@ async function main(): Promise<void> {
 
   console.log('\nCalling Google Vertex...')
 
+  const client = new MeteredVertexClient()
   const result = await requestStructuredJson<CerebrasProgramGeneration>({
     prompt: PROMPT,
     context: CONTEXT,
     schemaName: 'program_generation',
     schema: cerebrasProgramGenerationSchema,
     model: process.env.GOOGLE_VERTEX_MODEL,
+    client,
   })
 
   logSection(buffer, 'Full raw API response', result.response.raw)
@@ -92,6 +95,7 @@ async function main(): Promise<void> {
     finishReason: result.response.finishReason,
     usage: result.response.usage,
   })
+  logSection(buffer, 'Cost estimate', summariseCosts([client]))
   logSection(buffer, 'Structured content (raw string from model)', result.raw)
   logSection(buffer, 'Parsed structured data', result.data)
 
