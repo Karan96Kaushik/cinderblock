@@ -19,7 +19,9 @@ function maxDifficulty(experience: ExperienceLevel): number {
 }
 
 function setsForExperience(experience: ExperienceLevel, pattern: string): number {
-  if (pattern === 'conditioning' || pattern === 'core') return experience === 'beginner' ? 2 : 3
+  // Finishers are one block of minutes, so more sets would multiply the cardio.
+  if (pattern === 'conditioning') return 1
+  if (pattern === 'core') return experience === 'beginner' ? 2 : 3
   if (experience === 'beginner') return 3
   if (experience === 'experienced') return 4
   return 3

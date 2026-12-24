@@ -130,6 +130,15 @@ describe('onboarding rules engine', () => {
     expect(plain?.slots.some((slot) => slot.pattern === 'conditioning')).toBe(false)
   })
 
+  it.each(['beginner', 'some', 'experienced'] as const)('gives cardio finishers one set (%s)', (experience) => {
+    const cardio = ([2, 3, 4, 5, 6] as const)
+      .flatMap((daysPerWeek) => resolveOnboardingPlan(defaultAnswers({ daysPerWeek, experience }), { pbfPct: 30 }).days)
+      .flatMap((day) => day.slots)
+      .filter((slot) => slot.pattern === 'conditioning')
+    expect(cardio.length).toBeGreaterThan(0)
+    expect(cardio.map((slot) => slot.sets)).toEqual(cardio.map(() => 1))
+  })
+
   it('stores free-text injuries and goals on the saved program', () => {
     const notes = 'Recomposition, protect the left knee on lunges'
     const program = buildProgramFromOnboarding(defaultAnswers({ notes, daysPerWeek: 4 }))
