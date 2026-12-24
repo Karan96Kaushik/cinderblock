@@ -1,11 +1,18 @@
+import { workoutsInOrder } from './program-json/week'
+import type { ProgramDocument } from './program-json/types'
+
 export type WorkoutImageRule = {
   drawable: string
   match?: string[]
+  /** Images to rotate through when a plan has several workouts of this kind. Defaults to the drawable. */
+  covers?: string[]
 }
 
 export type WorkoutImageCatalog = {
   default: string
   minScore: number
+  /** Same as a rule's covers, for names that match no rule. */
+  defaultCovers?: string[]
   images: WorkoutImageRule[]
 }
 
@@ -26,6 +33,7 @@ export async function loadWorkoutCatalog(): Promise<WorkoutImageCatalog> {
     cached = {
       default: data.default || 'push',
       minScore: typeof data.minScore === 'number' ? data.minScore : 0.45,
+      defaultCovers: data.defaultCovers,
       images: Array.isArray(data.images) ? data.images : [],
     }
     return cached
@@ -34,9 +42,55 @@ export async function loadWorkoutCatalog(): Promise<WorkoutImageCatalog> {
   }
 }
 
-export function drawableFor(catalog: WorkoutImageCatalog, label: string): string {
-  const fallback = catalog.default || 'push'
-  let winner = fallback
+/** Images that suit a workout name, best first. Never empty. */
+export function coversFor(catalog: WorkoutImageCatalog, label: string): string[] {
+  const rule = ruleFor(catalog, label)
+  const covers = rule ? rule.covers : catalog.defaultCovers
+  return covers?.length ? covers : [`/images/${rule?.drawable.trim() ?? (catalog.default || 'push')}.jpg`]
+}
+
+/**
+ * The cover for each workout in a plan, by workout key. Goes through the week in order and gives each
+ * workout the suitable image used least so far, so Full Body A, B and C look different. The same plan
+ * always gets the same covers, so a workout looks the same on every screen.
+ */
+export function planCovers(catalog: WorkoutImageCatalog, plan: Plan): Map<string, string> {
+  const used = new Map<string, number>()
+  const covers = new Map<string, string>()
+  for (const [key, workout] of workoutsInOrder(plan)) {
+    const options = coversFor(catalog, workout.name)
+    const pick = options.reduce((best, next) => ((used.get(next) ?? 0) < (used.get(best) ?? 0) ? next : best))
+    used.set(pick, (used.get(pick) ?? 0) + 1)
+    covers.set(key, pick)
+  }
+  return covers
+}
+
+/** The cover for one workout, by key or by a schedule label such as "Full Body B + Run". */
+export function workoutCover(catalog: WorkoutImageCatalog, plan: Plan, label: string, key?: string): string {
+  const match = key ?? workoutKeyForLabel(plan, label)
+  return (match && planCovers(catalog, plan).get(match)) || coversFor(catalog, label)[0]!
+}
+
+type Plan = Pick<ProgramDocument, 'schedule' | 'workouts'>
+
+/** The workout a label names. The longest name wins: "Push B" is not "Push" when the plan has both. */
+function workoutKeyForLabel(plan: Plan, label: string): string | undefined {
+  const text = label.trim().toLowerCase()
+  let found: string | undefined
+  let length = 0
+  for (const [key, workout] of Object.entries(plan.workouts)) {
+    const name = workout.name.trim().toLowerCase()
+    if (name.length > length && text.includes(name)) {
+      found = key
+      length = name.length
+    }
+  }
+  return found
+}
+
+function ruleFor(catalog: WorkoutImageCatalog, label: string): WorkoutImageRule | null {
+  let winner: WorkoutImageRule | null = null
   let bestScore = 0
   let bestLength = -1
   for (const rule of catalog.images) {
@@ -50,11 +104,11 @@ export function drawableFor(catalog: WorkoutImageCatalog, label: string): string
       if (better) {
         bestScore = score
         bestLength = length
-        winner = drawable
+        winner = rule
       }
     }
   }
-  return bestScore >= catalog.minScore ? winner : fallback
+  return bestScore >= catalog.minScore ? winner : null
 }
 
 function matchScore(label: string, term: string): number {

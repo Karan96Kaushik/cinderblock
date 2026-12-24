@@ -137,7 +137,7 @@ export function WorkoutExplore({
           </button>
 
           <div className="mb-4">
-            <WorkoutCover name={workout.name} />
+            <WorkoutCover name={workout.name} workoutKey={selectedKey} />
           </div>
           <p className="font-mono text-xs text-muted-foreground uppercase tracking-wider mb-1">
             Explore
@@ -237,7 +237,7 @@ export function WorkoutExplore({
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 space-y-2">
-                  <WorkoutCover name={workout.name} />
+                  <WorkoutCover name={workout.name} workoutKey={key} />
                   <p className={cn('font-sans text-lg font-bold', styles.color)}>
                     {workout.name}
                   </p>

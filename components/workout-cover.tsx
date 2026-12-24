@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react'
-import { drawableFor, loadWorkoutCatalog, type WorkoutImageCatalog } from '@/lib/workout-images'
+import { program } from '@/lib/program'
+import { loadWorkoutCatalog, workoutCover, type WorkoutImageCatalog } from '@/lib/workout-images'
 
 const EMPTY: WorkoutImageCatalog = { default: 'push', minScore: 0.45, images: [] }
 
-export function WorkoutCover({ name, alt }: { name: string; alt?: string }) {
+type WorkoutCoverProps = {
+  /** Workout name, or a schedule label that contains it. */
+  name: string
+  /** Key in the active plan, when the caller has it. Otherwise found from the name. */
+  workoutKey?: string
+  alt?: string
+}
+
+export function WorkoutCover({ name, workoutKey, alt }: WorkoutCoverProps) {
   const [catalog, setCatalog] = useState<WorkoutImageCatalog>(EMPTY)
 
   useEffect(() => {
@@ -16,10 +25,9 @@ export function WorkoutCover({ name, alt }: { name: string; alt?: string }) {
     }
   }, [])
 
-  const file = drawableFor(catalog, name)
   return (
     <img
-      src={`/images/${file}.jpg`}
+      src={workoutCover(catalog, program, name, workoutKey)}
       alt={alt ?? name}
       className="w-full aspect-square object-cover rounded-2xl bg-card"
     />

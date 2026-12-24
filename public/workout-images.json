@@ -1,27 +1,68 @@
 {
-  "note": "drawable is the jpg name in res/drawable-nodpi, without the extension. match terms are compared with the workout name. A longer or closer term wins. Scores under minScore use default.",
+  "note": "drawable is the jpg name in res/drawable-nodpi, without the extension. match terms are compared with the workout name. A longer or closer term wins. Scores under minScore use default. covers (optional, web app) lists the images to rotate through when a plan has several workouts of one kind; defaultCovers does the same for names that match nothing.",
   "default": "push",
+  "defaultCovers": ["/images/push.jpg", "/images/pull.jpg", "/images/legs.jpg", "/images/shoulders.jpg", "/images/abs.jpg"],
   "minScore": 0.45,
   "images": [
     {
       "drawable": "shoulders",
-      "match": ["shoulders", "shoulder", "delt", "overhead", "lateral raise", "ohp"]
+      "match": ["shoulders", "shoulder", "delt", "overhead", "lateral raise", "ohp"],
+      "covers": [
+        "/images/shoulders.jpg",
+        "/images/push.jpg"
+      ]
     },
     {
       "drawable": "abs",
-      "match": ["abs", "ab", "core", "plank", "crunch", "sit up", "situp", "abdominal"]
+      "match": ["abs", "ab", "core", "plank", "crunch", "sit up", "situp", "abdominal"],
+      "covers": [
+        "/images/abs.jpg",
+        "/exercises/illustrations/hanging-leg-raise.jpg",
+        "/exercises/illustrations/russian-twist.jpg",
+        "/exercises/illustrations/cable-crunch.jpg"
+      ]
     },
     {
       "drawable": "legs",
-      "match": ["legs", "leg", "lower", "squat", "lunge", "glute", "calf", "hamstring", "quad"]
+      "match": ["legs", "leg", "lower", "squat", "lunge", "glute", "calf", "hamstring", "quad"],
+      "covers": [
+        "/images/legs.jpg",
+        "/exercises/illustrations/walking-lunge.jpg",
+        "/exercises/illustrations/leg-press.jpg",
+        "/exercises/illustrations/bulgarian-split-squat.jpg",
+        "/exercises/illustrations/hip-thrust.jpg"
+      ]
     },
     {
       "drawable": "pull",
-      "match": ["pull", "back", "row", "lat", "deadlift", "bicep", "rear delt", "upper b"]
+      "match": ["pull", "back", "row", "lat", "deadlift", "bicep", "rear delt", "upper b"],
+      "covers": [
+        "/images/pull.jpg",
+        "/exercises/illustrations/bent-over-barbell-row.jpg",
+        "/exercises/illustrations/lat-pulldown.jpg",
+        "/exercises/illustrations/seated-row.jpg"
+      ]
     },
     {
       "drawable": "push",
-      "match": ["push", "chest", "press", "tricep", "upper a", "upper"]
+      "match": ["push", "chest", "press", "tricep", "upper a", "upper"],
+      "covers": [
+        "/images/push.jpg",
+        "/exercises/illustrations/cable-chest-fly.jpg",
+        "/exercises/illustrations/push-up.jpg",
+        "/images/shoulders.jpg"
+      ]
+    },
+    {
+      "drawable": "pull",
+      "match": ["full body", "total body", "whole body"],
+      "covers": [
+        "/images/pull.jpg",
+        "/images/legs.jpg",
+        "/images/push.jpg",
+        "/images/shoulders.jpg",
+        "/images/abs.jpg"
+      ]
     }
   ]
 }
