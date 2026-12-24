@@ -20,17 +20,29 @@ describe('exerciseIllustration', () => {
     expect(exerciseIllustration('Hanging Leg Raises')).toBe('/exercises/illustrations/hanging-leg-raise.jpg')
   })
 
+  it('matches the leg and glute images', () => {
+    expect(exerciseIllustration('Bulgarian Split Squats')).toBe('/exercises/illustrations/bulgarian-split-squat.jpg')
+    expect(exerciseIllustration('Step-Ups')).toBe('/exercises/illustrations/step-up.jpg')
+    expect(exerciseIllustration('Sliding Leg Curl')).toBe('/exercises/illustrations/sliding-leg-curl.jpg')
+    expect(exerciseIllustration('Seated Leg Curl')).toBe('/exercises/illustrations/seated-leg-curl.jpg')
+    expect(exerciseIllustration('Leg Press')).toBe('/exercises/illustrations/leg-press.jpg')
+    expect(exerciseIllustration('Leg Extensions')).toBe('/exercises/illustrations/leg-extension.jpg')
+    expect(exerciseIllustration('Hip Thrusts')).toBe('/exercises/illustrations/hip-thrust.jpg')
+  })
+
   it('does not match a different exercise', () => {
     expect(exerciseIllustration('Incline Dumbbell Bicep Curl')).toBeNull()
     expect(exerciseIllustration('Dumbbell Row')).toBeNull()
-    expect(exerciseIllustration('Leg Press')).toBeNull()
+    expect(exerciseIllustration('Lying Leg Curl')).toBeNull()
+    expect(exerciseIllustration('Leg Press Calf Raises')).toBeNull()
   })
 
   it('points at files that exist', () => {
     const names = [
       'Lat Pulldown', 'Push-Ups', 'Seated Row', 'Bent-Over Barbell Row', 'Dumbbell Bicep Curls',
       'Romanian Deadlift', 'Hanging Leg Raise', 'Walking Lunges', 'Calf Raises', 'Cable Fly',
-      'Cable Crunches', 'Russian Twists',
+      'Cable Crunches', 'Russian Twists', 'Bulgarian Split Squats', 'Step-Ups', 'Sliding Leg Curl',
+      'Seated Leg Curl', 'Leg Press', 'Leg Extension', 'Hip Thrusts',
     ]
     for (const name of names) {
       const url = exerciseIllustration(name)
@@ -61,7 +73,7 @@ describe('exerciseArt', () => {
   })
 
   it('returns null when there is neither an illustration nor frames', () => {
-    expect(exerciseArt('Leg Press', 'leg_press')).toBeNull()
+    expect(exerciseArt('Dead Bug', 'dead_bug')).toBeNull()
     expect(exerciseArt('Mystery Machine')).toBeNull()
   })
 })

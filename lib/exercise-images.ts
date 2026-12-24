@@ -26,6 +26,13 @@ const ILLUSTRATIONS: Array<{ file: string; names: string[] }> = [
   { file: 'cable-chest-fly', names: ['Cable Chest Fly', 'Cable Fly', 'Cable Flyes', 'Standing Cable Fly'] },
   { file: 'cable-crunch', names: ['Cable Crunches', 'Kneeling Cable Crunch'] },
   { file: 'russian-twist', names: ['Russian Twists', 'Weighted Russian Twist'] },
+  { file: 'bulgarian-split-squat', names: ['Bulgarian Split Squats', 'Dumbbell Bulgarian Split Squat', 'Rear Foot Elevated Split Squat'] },
+  { file: 'step-up', names: ['Step-Ups', 'Box Step-Ups', 'Dumbbell Step-Ups'] },
+  { file: 'sliding-leg-curl', names: ['Sliding Leg Curl', 'Slider Leg Curl'] },
+  { file: 'seated-leg-curl', names: ['Seated Leg Curl', 'Seated Hamstring Curl'] },
+  { file: 'leg-press', names: ['Leg Press', 'Leg Press Machine'] },
+  { file: 'leg-extension', names: ['Leg Extension', 'Leg Extension Machine'] },
+  { file: 'hip-thrust', names: ['Hip Thrusts', 'Barbell Hip Thrust'] },
 ]
 
 /**
