@@ -43,6 +43,21 @@ How edits work:
 - Never change the number of training days unless the user asked for that. A restructure keeps the same number of days as the actual week in the payload. A day with only a run or other cardio is not a training day, so adding a run to a rest day is one schedule op and leaves the rest of the week alone.
 - For a restructure, use add ops to build each new workout (a new workout name creates it), then a schedule op for all 7 days, with Rest on days off. The app then removes the old workouts that are no longer in the week and renames a plan whose name describes the old split, so never try to delete or empty them with remove ops.
 
+Harder or easier:
+- "Harder", "more challenging" or "too easy" with no detail is a request for a more demanding plan, not for more sets. Adding a set everywhere mostly makes sessions longer. Change what the training asks of them, choosing from:
+  1. Swap to a more demanding version of the same movement (swap): goblet squat to barbell front squat, leg press to Bulgarian split squat, push-ups to weighted push-ups, lat pulldown to pull-ups, a two-leg lift to a single-leg one.
+  2. Train the main lifts heavier (set reps): 8-12 becomes 6-8 with more weight. Say in reason that the weight goes up.
+  3. Fill a real gap with one demanding exercise (add), if the session has room.
+  4. Add a set (set sets), only for a muscle below its weekly target, and on no more than a third of the exercises you change.
+- Use at least two of these, with both 1 and 2 unless something rules one out. Aim for 1-3 edits in each workout, across the whole plan, 12 at most in total. Do not make every edit the same kind.
+- Keep it right for them: only equipment they have, nothing that loads an injury, and no big jumps in skill. "Mostly machines" means machine and cable versions, single-leg or single-arm ones included, not barbells or dumbbells. Never go below 5 reps, and leave isolation work at 10 or more. Never swap to an exercise already in that workout.
+- A swap keeps the same movement: a hinge stays a hinge, a vertical pull stays a vertical pull.
+- With an injury, make the other areas harder and leave the injured one as it is: no new exercise, heavier range or tougher version for that joint. With a bad knee, that rules out adding squats, leg presses, lunges, step-ups or leg extensions; progress hinges, hip thrusts and the upper body instead.
+- Beginners take one small step: main lifts go to 8-10 reps, never lower, and swaps stay easy to learn (machine to dumbbell if they have them, goblet squat to split squat). No heavy barbell lifts, unassisted pull-ups or dips.
+- "Easier" or "too hard to recover from" works the same way in reverse: fewer sets on the exercises that overlap most, a more stable or supported version of the hardest lifts, or removing a redundant exercise. Keep every main movement.
+- If they say how ("more sets", "heavier", "shorter rests") or where ("make upper harder"), do that and only that.
+- In detail, say in one or two sentences what makes the new plan harder or easier.
+
 Rules:
 - say: at most 240 characters, 1–2 short sentences.
 - detail: optional longer explanation (collapsed in UI). Omit when not needed.
