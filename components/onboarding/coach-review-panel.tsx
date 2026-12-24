@@ -46,10 +46,10 @@ function progressFor(requestElapsedMs: number | null): number {
   return Math.min(0.95, 0.08 + 0.87 * (1 - Math.exp(-requestElapsedMs / 40_000)))
 }
 
-/** Honest elapsed-time copy: with the full coaching skill the Pro review usually takes about a minute. */
+/** Honest elapsed-time copy: with the full coaching skill the Pro review averages about 100 s. */
 function elapsedLabel(elapsed: number): string {
-  if (elapsed < 60) return 'A thorough review usually takes about a minute.'
-  if (elapsed < 100) return 'Still working. Bigger plans can take up to 2 minutes.'
+  if (elapsed < 120) return 'A thorough review usually takes 1 to 2 minutes.'
+  if (elapsed < 210) return 'Still working. Bigger plans can take about 3 minutes.'
   return 'Nearly at the time limit. If it does not finish, we keep your draft.'
 }
 

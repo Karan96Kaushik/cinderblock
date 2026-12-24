@@ -10,7 +10,9 @@ import { normalizeSupabaseUrl } from '../_shared/supabaseUrl'
 export const aiOnboardingPlan = defineFunction({
   name: 'ai-onboarding-plan',
   entry: './handler.ts',
-  timeoutSeconds: 120,
+  // The Pro review took up to 175 s when measured. Keep REVIEW_TIMEOUT_MS in
+  // hooks/use-onboarding-coach.ts just above this.
+  timeoutSeconds: 240,
   memoryMB: 512,
   environment: {
     VITE_SUPABASE_URL: normalizeSupabaseUrl(process.env.VITE_SUPABASE_URL),

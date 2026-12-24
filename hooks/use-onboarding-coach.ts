@@ -19,8 +19,8 @@ import {
 
 export type CoachTrigger = OnboardingAnswerKey | 'bca'
 
-/** The Lambda times out at 120 s; give up just after so the athlete is never left waiting on nothing. */
-const REVIEW_TIMEOUT_MS = 125_000
+/** The Lambda times out at 240 s; give up just after so the athlete is never left waiting on nothing. */
+const REVIEW_TIMEOUT_MS = 245_000
 
 export type CoachUpdate = {
   id: number
