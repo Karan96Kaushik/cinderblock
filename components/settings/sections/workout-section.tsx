@@ -20,6 +20,7 @@ export function WorkoutSection() {
 
   return (
     <SettingsGroup label="Workout">
+      <SettingsLink label="Training profile" to={paths.settingsProfile()} />
       <SettingsLink label="Rest timer" value={rest} to={paths.settingsRestTimer()} />
       <SettingsLink label="Sounds" value={sounds} to={paths.settingsSounds()} />
       <SettingsLink label="Notifications" value={notifications} to={paths.settingsNotifications()} />

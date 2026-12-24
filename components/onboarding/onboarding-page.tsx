@@ -8,6 +8,8 @@ import { validateProgramDocument, type ProgramDocument } from '@/lib/program-jso
 import { readDefaultRunningPlan } from '@/lib/running'
 import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
 import { reportSyncFailure } from '@/lib/sync-status'
+import { saveOnboardingProfile } from '@/lib/profile/profile-store'
+import { profileFromOnboarding } from '@/lib/profile/training-profile'
 import { useAuth } from '@/hooks/use-auth'
 import { useOnboardingCoach, type CoachTrigger } from '@/hooks/use-onboarding-coach'
 import {
@@ -131,6 +133,7 @@ export function OnboardingPage({ onDone, onBack }: OnboardingPageProps) {
           programId,
           notes: merged.notes.trim(),
         })
+        void saveOnboardingProfile(user.id, profileFromOnboarding(merged))
         try {
           await pushCloudActiveProgramPlan(user.id, buildActivePlanPayload(readDefaultRunningPlan()), {
             source: 'import',

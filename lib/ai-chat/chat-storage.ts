@@ -7,6 +7,7 @@ import {
   type ChatTurn,
 } from './parse-sentinels'
 import type { PlanChangeCard } from './plan-diff'
+import type { ProfileUpdate } from '../profile/training-profile'
 
 /** Chats are kept on this device only, one localStorage entry each. */
 const STORAGE_PREFIX = 'cinderblock_ai_chat_'
@@ -47,6 +48,8 @@ export type AiChatUiMessage = {
   savedVersion?: string
   chips?: CoachChip[]
   clarification?: { question: string; options: string[] }
+  /** A lasting fact the coach offered to save to the profile. */
+  profileSuggestion?: { update: ProfileUpdate; status: 'open' | 'saved' | 'dismissed' }
 }
 
 type StoredChat = Omit<AiChatSessionState, 'programDraft'> & {

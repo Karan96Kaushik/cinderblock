@@ -28,6 +28,7 @@ export const paths = {
   metrics: () => '/metrics',
   nutrition: () => '/nutrition',
   settings: () => '/settings',
+  settingsProfile: () => '/settings/profile',
   settingsRestTimer: () => '/settings/rest-timer',
   settingsSounds: () => '/settings/sounds',
   settingsNotifications: () => '/settings/notifications',

@@ -39,6 +39,7 @@ type BubbleProps = {
   onClarificationSelect?: (option: string) => void
   editsLocked?: boolean
   onToggleEdits?: (cardIds: string[], accepted: boolean) => void
+  onProfileSuggestion?: (accept: boolean) => Promise<void>
 }
 
 function Bubble({
@@ -49,6 +50,7 @@ function Bubble({
   onClarificationSelect,
   editsLocked,
   onToggleEdits,
+  onProfileSuggestion,
 }: BubbleProps) {
   if (message.role === 'system') {
     return (
@@ -82,6 +84,7 @@ function Bubble({
             onClarificationSelect={onClarificationSelect}
             editsLocked={editsLocked}
             onToggleEdits={onToggleEdits}
+            onProfileSuggestion={onProfileSuggestion}
           />
         )}
       </div>
@@ -325,6 +328,7 @@ export function AiChatPage({ mode, onBack, onRequestLogin }: AiChatPageProps) {
               onClarificationSelect={(option) => void handleSendWithText(option)}
               editsLocked={chat.isStreaming || chat.isSaving}
               onToggleEdits={(cardIds, accepted) => chat.setCardsAccepted(message.id, cardIds, accepted)}
+              onProfileSuggestion={(accept) => chat.answerProfileSuggestion(message.id, accept)}
             />
           ))}
 

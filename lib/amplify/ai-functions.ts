@@ -120,6 +120,8 @@ export type CoachChatRequest = {
   newMessage: string
   /** Body-scan summary for the coach; null when the scans could not be read. */
   scanContext?: string | null
+  /** The saved profile as plain text; null when it could not be read. */
+  profileContext?: string | null
   signal?: AbortSignal
 }
 
@@ -141,6 +143,7 @@ export async function requestAiCoach(request: CoachChatRequest): Promise<CoachRe
       recentTurns: request.recentTurns,
       newMessage: request.newMessage,
       scanContext: request.scanContext ?? null,
+      profileContext: request.profileContext ?? null,
     },
     { signal: request.signal },
   )

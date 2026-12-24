@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import {
+  EQUIPMENT_OPTIONS,
+  EXPERIENCE_LEVELS,
+  normalizeProfileUpdate,
+  WEEKDAYS,
+} from '../profile/training-profile'
 import { COACH_CHIP_ACTIONS, normalizeChips } from './chips'
 
 export const COACH_SAY_MAX = 240
@@ -60,6 +66,17 @@ export const coachReplySchema = z.object({
   say: z.string().max(COACH_SAY_MAX),
   detail: z.string().optional(),
   runningSummary: z.string().optional(),
+  /** A lasting fact worth saving to the user's profile, if they agree. */
+  profileUpdate: z
+    .object({
+      addNote: z.string().optional(),
+      removeNote: z.string().optional(),
+      daysPerWeek: z.number().int().min(1).max(7).optional(),
+      preferredDays: z.array(z.enum(WEEKDAYS)).optional(),
+      equipment: z.enum(EQUIPMENT_OPTIONS).optional(),
+      experience: z.enum(EXPERIENCE_LEVELS).optional(),
+    })
+    .optional(),
   changes: z.array(planChangeOpSchema),
   chips: z
     .array(z.object({ label: z.string().min(1), action: z.enum(COACH_CHIP_ACTIONS) }))
@@ -193,6 +210,31 @@ export const coachReplyJsonSchema = {
       type: ['string', 'null'],
       description: 'One-paragraph durable constraints and decisions for future turns.',
     },
+    profileUpdate: {
+      type: ['object', 'null'],
+      additionalProperties: false,
+      description:
+        'Null for almost every message. Only for a lasting fact the user plainly stated about themselves that their saved profile lacks or contradicts.',
+      properties: {
+        quote: { type: 'string', description: "The user's exact words stating the fact, copied from the new message." },
+        lasting: {
+          type: 'string',
+          enum: ['yes', 'no', 'unsure'],
+          description: 'Do those words alone show this will still be true in a few months?',
+        },
+        addNote: nullableString('Injury, preference or goal to add, at most 200 characters.'),
+        removeNote: nullableString('Saved note that is out of date, copied word for word.'),
+        daysPerWeek: { type: ['integer', 'null'] },
+        preferredDays: {
+          type: ['array', 'null'],
+          description: 'The full list of weekdays they like to train on.',
+          items: { type: 'string', enum: [...WEEKDAYS] },
+        },
+        equipment: { type: ['string', 'null'], enum: [...EQUIPMENT_OPTIONS, null] },
+        experience: { type: ['string', 'null'], enum: [...EXPERIENCE_LEVELS, null] },
+      },
+      required: ['quote', 'lasting', 'addNote', 'removeNote', 'daysPerWeek', 'preferredDays', 'equipment', 'experience'],
+    },
     chips: {
       type: 'array',
       description:
@@ -231,6 +273,7 @@ export const coachReplyJsonSchema = {
     'say',
     'detail',
     'runningSummary',
+    'profileUpdate',
     'chips',
     'needsClarification',
   ],
@@ -277,6 +320,7 @@ export function normalizeCoachReplyDraft(raw: Record<string, unknown>): unknown 
     say: raw.say ?? '',
     detail: raw.detail === null ? undefined : raw.detail,
     runningSummary: raw.runningSummary === null ? undefined : raw.runningSummary,
+    profileUpdate: normalizeProfileUpdate(raw.profileUpdate),
     changes,
     chips: normalizeChips(raw.chips),
     needsClarification: clarification,

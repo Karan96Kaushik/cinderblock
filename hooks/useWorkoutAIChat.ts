@@ -36,9 +36,17 @@ import { pushCloudActiveProgramPlan } from '@/lib/supabase/cloud-sync'
 import { readDefaultRunningPlan } from '@/lib/running'
 import { assignNextProgramVersion } from '@/lib/program-version'
 import { loadScanCoachContext } from '@/lib/supabase/body-scans'
+import { loadProfile, saveProfile } from '@/lib/profile/profile-store'
+import {
+  applyProfileUpdate,
+  buildProfileCoachContext,
+  effectiveProfileUpdate,
+  EMPTY_PROFILE,
+  type TrainingProfile,
+} from '@/lib/profile/training-profile'
 
-/** Scans change rarely; re-read them at most this often while a chat is open. */
-const SCAN_CONTEXT_TTL_MS = 5 * 60 * 1000
+/** Scans and the profile change rarely; re-read them at most this often while a chat is open. */
+const CONTEXT_TTL_MS = 5 * 60 * 1000
 
 function createSessionId() {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -120,7 +128,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
 
   const readScanContext = useCallback(async (): Promise<string | null> => {
     const cached = scanContextRef.current
-    if (cached && cached.userId === userId && cached.value !== null && Date.now() - cached.at < SCAN_CONTEXT_TTL_MS) {
+    if (cached && cached.userId === userId && cached.value !== null && Date.now() - cached.at < CONTEXT_TTL_MS) {
       return cached.value
     }
     const value = await loadScanCoachContext(userId)
@@ -128,10 +136,27 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     return value
   }, [userId])
 
-  // Start reading scans as the chat opens so the first message doesn't wait on it.
+  const profileRef = useRef<{ userId: string; at: number; value: TrainingProfile } | null>(null)
+
+  /** Null when it could not be read, so the coach is told nothing rather than "nothing saved". */
+  const readProfile = useCallback(async (): Promise<TrainingProfile | null> => {
+    if (!userId) return null
+    const cached = profileRef.current
+    if (cached?.userId === userId && Date.now() - cached.at < CONTEXT_TTL_MS) return cached.value
+    try {
+      const value = (await loadProfile(userId)) ?? EMPTY_PROFILE
+      profileRef.current = { userId, at: Date.now(), value }
+      return value
+    } catch {
+      return null
+    }
+  }, [userId])
+
+  // Start reading these as the chat opens so the first message doesn't wait on them.
   useEffect(() => {
     void readScanContext()
-  }, [readScanContext])
+    void readProfile()
+  }, [readScanContext, readProfile])
 
   useEffect(() => {
     // Mid-reply the messages are ahead of the session, so wait for the turn to finish.
@@ -232,12 +257,13 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
       abortRef.current = controller
 
       try {
-        const scanContext = await readScanContext()
+        const [scanContext, profile] = await Promise.all([readScanContext(), readProfile()])
         const rawReply = await requestAiCoach({
           mode: session.mode,
           runningSummary,
           programContext,
           scanContext,
+          profileContext: profile && buildProfileCoachContext(profile),
           recentTurns: trimmed.recentTurns.slice(0, -1),
           newMessage,
           signal: controller.signal,
@@ -267,6 +293,9 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         // plan is written by the app from the outcome instead.
         const shown = presentCoachReply(outcome, reply, programBeforeTurn)
         const chips = shown.chips ?? normalizeChips(reply.chips)
+
+        const profileUpdate =
+          profile && reply.profileUpdate && effectiveProfileUpdate(profile, reply.profileUpdate)
 
         const assistantTurn: ChatTurn = {
           role: 'assistant',
@@ -305,6 +334,9 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
               // Save would act on an earlier turn's edits here.
               chips: applied ? chips : chips.filter((chip) => chip.action !== 'save'),
               clarification: shown.clarification,
+              profileSuggestion: profileUpdate
+                ? { update: profileUpdate, status: 'open' }
+                : undefined,
             }
           }
           return copy
@@ -334,7 +366,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
         abortRef.current = null
       }
     },
-    [isLoading, isSaving, session, updateSession, readScanContext],
+    [isLoading, isSaving, session, updateSession, readScanContext, readProfile],
   )
 
   const canSave =
@@ -472,6 +504,34 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     [isLoading, isSaving],
   )
 
+  /** Saves or dismisses a fact the coach offered to add to the profile. */
+  const answerProfileSuggestion = useCallback(
+    async (messageId: string, accept: boolean) => {
+      const suggestion = messagesRef.current.find((item) => item.id === messageId)?.profileSuggestion
+      if (!suggestion || suggestion.status !== 'open' || !userId) return
+      setError(null)
+      if (accept) {
+        try {
+          const value = await saveProfile(userId, (current) =>
+            applyProfileUpdate(current ?? EMPTY_PROFILE, suggestion.update),
+          )
+          profileRef.current = { userId, at: Date.now(), value }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Your profile could not be saved.')
+          return
+        }
+      }
+      setMessages((prev) =>
+        prev.map((item) =>
+          item.id === messageId
+            ? { ...item, profileSuggestion: { ...suggestion, status: accept ? 'saved' : 'dismissed' } }
+            : item,
+        ),
+      )
+    },
+    [userId],
+  )
+
   const reportIssue = useCallback(async () => {
     if (!hardFailure || !isReportIssueConfigured()) return
     setIsReporting(true)
@@ -521,6 +581,7 @@ export function useWorkoutAIChat(options: UseWorkoutAIChatOptions) {
     reportIssue,
     cancelStream,
     setCardsAccepted,
+    answerProfileSuggestion,
     configured: isAiChatConfigured(),
   }
 }

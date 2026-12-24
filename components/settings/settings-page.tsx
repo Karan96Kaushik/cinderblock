@@ -1,6 +1,7 @@
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ScreenHeader } from '@/components/settings/screen-header'
 import { SettingsHome } from '@/components/settings/settings-home'
+import { ProfileScreen } from '@/components/settings/sub-screens/profile-screen'
 import { RestTimerScreen } from '@/components/settings/sub-screens/rest-timer-screen'
 import { SoundsScreen } from '@/components/settings/sub-screens/sounds-screen'
 import { NotificationsScreen } from '@/components/settings/sub-screens/notifications-screen'
@@ -12,6 +13,7 @@ import { paths } from '@/lib/routes'
 
 const TITLES: Record<string, string> = {
   '/settings': 'SETTINGS',
+  '/settings/profile': 'TRAINING PROFILE',
   '/settings/rest-timer': 'REST TIMER',
   '/settings/sounds': 'SOUNDS',
   '/settings/notifications': 'NOTIFICATIONS',
@@ -41,7 +43,8 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
   }
 
   let screen = <SettingsHome />
-  if (path === '/settings/rest-timer') screen = <RestTimerScreen />
+  if (path === '/settings/profile') screen = <ProfileScreen />
+  else if (path === '/settings/rest-timer') screen = <RestTimerScreen />
   else if (path === '/settings/sounds') screen = <SoundsScreen />
   else if (path === '/settings/notifications') screen = <NotificationsScreen />
   else if (path === '/settings/theme') screen = <ThemeScreen />

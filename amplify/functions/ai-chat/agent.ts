@@ -6,6 +6,7 @@ import {
   type CoachReply,
 } from '../../../lib/ai-chat/coach-reply'
 import type { AiChatMode, ChatTurn } from '../../../lib/ai-chat/parse-sentinels'
+import { isLastingProfileUpdate } from '../../../lib/profile/training-profile'
 import { requestStructuredJson } from '../../../lib/cerebras/structured'
 import { validateProgramDocument, type ProgramDocument } from '../../../lib/program-json'
 import type { VertexClient } from '../../../lib/vertex/client'
@@ -40,7 +41,13 @@ export async function requestCoachReply(args: {
       context: buildCoachSystemPrompt(args.mode),
       prompt,
     })
-    return { raw: result.raw, reply: parseCoachReply(normalizeCoachReplyDraft(result.data)) }
+    const profileUpdate = isLastingProfileUpdate(result.data.profileUpdate, args.userMessage)
+      ? result.data.profileUpdate
+      : null
+    return {
+      raw: result.raw,
+      reply: parseCoachReply(normalizeCoachReplyDraft({ ...result.data, profileUpdate })),
+    }
   }
 
   const program = readProgram(args.programJson)

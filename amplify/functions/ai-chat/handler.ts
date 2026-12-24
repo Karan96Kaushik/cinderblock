@@ -3,6 +3,7 @@ import { createVertexClient, vertexConfigError } from '../../../lib/vertex/clien
 import {
   AI_CHAT_MAX_MESSAGE_CHARS,
   AI_CHAT_MAX_PLAN_CONTEXT_CHARS,
+  AI_CHAT_MAX_PROFILE_CONTEXT_CHARS,
   AI_CHAT_MAX_RECENT_TURNS,
   AI_CHAT_MAX_SCAN_CONTEXT_CHARS,
   AI_CHAT_MAX_SUMMARY_CHARS,
@@ -28,6 +29,8 @@ type ChatRequest = {
   newMessage?: string
   /** The user's body scans in plain text (lib/bca/coach-context). Absent when the app could not read them. */
   scanContext?: string | null
+  /** The user's saved profile in plain text (lib/profile). Absent when the app could not read it. */
+  profileContext?: string | null
   /** Legacy field name — same as programContext (plaintext plan). */
   currentPlanContext?: string | null
 }
@@ -134,12 +137,18 @@ export const handler = async (
         ? body.scanContext.trim().slice(0, AI_CHAT_MAX_SCAN_CONTEXT_CHARS)
         : null
 
+    const profileContext =
+      typeof body?.profileContext === 'string' && body.profileContext.trim()
+        ? body.profileContext.trim().slice(0, AI_CHAT_MAX_PROFILE_CONTEXT_CHARS)
+        : null
+
     const program = readProgram(rawProgram)
     const userPayload = buildCoachContext({
       actualWeek: program ? describeWeek(program) : null,
       runningSummary,
       programJson: programContext,
       bodyScans: scanContext,
+      profile: profileContext,
       recentTurns,
       newMessage,
     })
@@ -167,6 +176,8 @@ export const handler = async (
       changeCount: reply.changes.length,
       intent: reply.intent,
       hasScans: scanContext !== null,
+      hasProfile: profileContext !== null,
+      suggestedProfileUpdate: reply.profileUpdate !== undefined,
       outcome,
       retried,
     })

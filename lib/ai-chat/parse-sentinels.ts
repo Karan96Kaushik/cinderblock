@@ -21,6 +21,8 @@ export const AI_CHAT_MAX_PLAN_CONTEXT_CHARS = 24_000
 export const AI_CHAT_MAX_TURN_CONTENT_CHARS = 8_000
 /** Body-scan summary built by lib/bca/coach-context (a few scans, well under this). */
 export const AI_CHAT_MAX_SCAN_CONTEXT_CHARS = 3_000
+/** Saved profile. Fits the longest notes box plus the other fields. */
+export const AI_CHAT_MAX_PROFILE_CONTEXT_CHARS = 2_500
 
 export type ChatRole = 'user' | 'assistant'
 

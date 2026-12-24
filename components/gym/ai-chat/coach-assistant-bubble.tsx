@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { AiChatUiMessage, CoachChip } from '@/lib/ai-chat'
 import { CoachChangeCards } from '@/components/gym/ai-chat/coach-change-cards'
+import { ProfileSuggestionCard } from '@/components/gym/ai-chat/profile-suggestion-card'
 import { cn } from '@/lib/utils'
 
 type CoachAssistantBubbleProps = {
@@ -14,6 +15,7 @@ type CoachAssistantBubbleProps = {
   /** Edits cannot be switched while the coach is replying or the plan is saving. */
   editsLocked?: boolean
   onToggleEdits?: (cardIds: string[], accepted: boolean) => void
+  onProfileSuggestion?: (accept: boolean) => Promise<void>
 }
 
 export function CoachAssistantBubble({
@@ -24,6 +26,7 @@ export function CoachAssistantBubble({
   onClarificationSelect,
   editsLocked,
   onToggleEdits,
+  onProfileSuggestion,
 }: CoachAssistantBubbleProps) {
   const [detailOpen, setDetailOpen] = useState(false)
   const chips = (message.chips ?? []).filter((chip) => isChipAvailable?.(chip) ?? true)
@@ -81,6 +84,14 @@ export function CoachAssistantBubble({
           locked={editsLocked}
           partial={message.editState === 'partial'}
           onToggle={onToggleEdits}
+        />
+      ) : null}
+
+      {message.profileSuggestion ? (
+        <ProfileSuggestionCard
+          update={message.profileSuggestion.update}
+          status={message.profileSuggestion.status}
+          onAnswer={onProfileSuggestion}
         />
       ) : null}
 

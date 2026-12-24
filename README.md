@@ -12,7 +12,7 @@ A gym training app with an AI coach. It builds a training program during onboard
 - **Food:** calorie and macro targets, with meals logged by slot (breakfast, lunch, dinner, snack).
 - **Coach:** an AI chat for questions and plan edits. Edits appear as cards you can undo.
 - **History:** past workouts and runs.
-- **Settings:** account and sync, rest timer, sounds, notifications, theme (six presets) and text size, backup and restore.
+- **Settings:** account and sync, training profile (what the coach knows about you), rest timer, sounds, notifications, theme (six presets) and text size, backup and restore.
 
 ## Tech stack
 
